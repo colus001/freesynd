@@ -46,6 +46,7 @@ public:
     ~SoundManager();
 
     bool loadSounds(SampleSet set);
+    size_t sampleCount() const { return sounds_.size(); }
 
     //! Plays the sound a number a time on the given channel
     void play(snd::InGameSample sample, int channel = 0, int loops = 0);
@@ -61,7 +62,8 @@ public:
 
 protected:
     Sound *sound(snd::InGameSample sample);
-    bool loadSounds(uint8 *tabData, int tabSize, uint8 *soundData);
+    bool loadSounds(uint8 *tabData, int tabSize, uint8 *soundData, int dataSize,
+                    bool revoltBank = false);
 
     const int tabentry_startoffset_;
     const int tabentry_offset_;

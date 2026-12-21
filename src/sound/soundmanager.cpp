@@ -45,7 +45,7 @@ SoundManager::~SoundManager()
 
 Sound *SoundManager::sound(snd::InGameSample sample)
 {
-    if (sample == snd::NO_SOUND)
+    if (sample == snd::NO_SOUND || static_cast<size_t>(sample) >= sounds_.size())
         return NULL;
     return sounds_.at(sample);
 }
@@ -60,7 +60,7 @@ bool SoundManager::loadSounds(SampleSet set)
         {
             tabData = File::loadOriginalFile("ISNDS-0.TAB", tabSize);
             data = File::loadOriginalFile("ISNDS-0.DAT", size);
-            bool loaded = loadSounds(tabData, tabSize, data);
+            bool loaded = loadSounds(tabData, tabSize, data, size);
             delete[] tabData;
             delete[] data;
             if (!loaded) {
@@ -69,7 +69,7 @@ bool SoundManager::loadSounds(SampleSet set)
             }
             tabData = File::loadOriginalFile("ISNDS-1.TAB", tabSize);
             data = File::loadOriginalFile("ISNDS-1.DAT", size);
-            loadSounds(tabData, tabSize, data);
+            loaded = loadSounds(tabData, tabSize, data, size);
             delete[] tabData;
             delete[] data;
             if (!loaded) {
@@ -82,14 +82,16 @@ bool SoundManager::loadSounds(SampleSet set)
         {
             tabData = File::loadOriginalFile("SOUND-0.TAB", tabSize);
             data = File::loadOriginalFile("SOUND-0.DAT", size);
-            loadSounds(tabData, tabSize, data);
+            bool loaded = loadSounds(tabData, tabSize, data, size, File::isRevolt());
             delete[] tabData;
             delete[] data;
+            if (!loaded) return false;
             tabData = File::loadOriginalFile("SOUND-1.TAB", tabSize);
             data = File::loadOriginalFile("SOUND-1.DAT", size);
-            loadSounds(tabData, tabSize, data);
+            loaded = loadSounds(tabData, tabSize, data, size);
             delete[] tabData;
             delete[] data;
+            if (!loaded) return false;
         }
         break;
     default:
@@ -100,22 +102,25 @@ bool SoundManager::loadSounds(SampleSet set)
 }
 
 bool SoundManager::loadSounds(uint8 * tabData, int tabSize,
-                              uint8 * soundData)
+                              uint8 * soundData, int dataSize, bool revoltBank)
 {
-    if (!tabData || !soundData) {
+    if (!tabData || !soundData || tabSize < tabentry_startoffset_ + 4 || dataSize <= 0) {
         return false;
     }
     
     tabData += tabentry_startoffset_;
     uint32 offset = 0;
 
-    for (int i = 0; i < tabSize - tabentry_offset_;
+    for (int i = 0; i <= tabSize - tabentry_startoffset_ - 4;
         i += tabentry_offset_)
     {
         uint32 soundsize = READ_LE_UINT32(tabData);
+        if (soundsize > static_cast<uint32>(dataSize) - offset) return false;
 
-        // Samples with size < 144 are bogus
-        if (soundsize > 144) {
+        // SOUND-D uses reserved slot 17 for an extra effect. Consuming its
+        // bytes without adding it keeps speech and the second bank aligned.
+        const bool extraEffect = revoltBank && i / tabentry_offset_ == 17;
+        if (soundsize > 144 && !extraEffect) {
             sounds_.push_back(new Sound);
             uint8 *sample = new uint8[soundsize];
             memcpy(sample, soundData, soundsize);
