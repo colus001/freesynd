@@ -17,12 +17,16 @@ extensions = Path(sys.argv[2])
 for lib in [
     extensions / "libSDL2_image-2.0.0.dylib",
     extensions / "libSDL2_mixer-2.0.0.dylib",
-    Path(output("brew", "--prefix", "sdl2").strip()) / "lib/libSDL2-2.0.0.dylib",
-    Path(output("brew", "--prefix", "libpng").strip()) / "lib/libpng16.16.dylib",
+    extensions / "libSDL2-2.0.0.dylib",
+    extensions / "libpng16.16.dylib",
 ]:
     shutil.copy2(lib, frameworks / lib.name)
 
 for binary in [contents / "MacOS/OpenSynd", *frameworks.glob("*.dylib")]:
+    if output("lipo", "-archs", binary).strip() != "arm64":
+        sys.exit(f"Unexpected architecture: {binary}")
+    if not re.search(r"minos 15\.0(?:\.0)?\s", output("vtool", "-show-build", binary)):
+        sys.exit(f"Expected a macOS 15.0 deployment target: {binary}")
     binary.chmod(0o755)
     args = []
     if binary.parent == frameworks:

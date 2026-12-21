@@ -19,7 +19,6 @@ jobs:
       version: ${{ steps.check.outputs.version }}
     env:
       APP: build/dist/src/OpenSynd.app
-      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,7 +26,6 @@ jobs:
       - name: Build Apple Silicon bundle
         run: |
           test "$(uname -m)" = arm64
-          brew install sdl2 libpng
           bash .github/scripts/build-macos.sh
       - name: Check bundle and version
         id: check
@@ -59,6 +57,7 @@ jobs:
           ditto -c -k --keepParent "$APP" "release/$file"
           ditto -x -k "release/$file" "$RUNNER_TEMP/check"
           spctl --assess --type execute --verbose "$RUNNER_TEMP/check/OpenSynd.app"
+          sed "s|@SOURCE@|https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA|g" docs/macOS-preview.md > release/notes.md
           cd release
           shasum -a 256 "$file" > SHA256SUMS
       - uses: actions/upload-artifact@v4
@@ -85,22 +84,4 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "OpenSynd $VERSION" *.zip SHA256SUMS --notes-file - <<'NOTES'
-          <img src="https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/icon/OpenSynd.png" width="112" alt="OpenSynd">
-
-          ## macOS 15+ · Apple Silicon
-          OpenSynd는 FreeSynd를 기반으로 만든 오픈소스 엔진입니다. 한국어 UI와 미션 브리핑, 건물 내부 표시와 저장 파일 호환성 개선을 포함합니다.
-
-          ZIP을 풀고 OpenSynd.app을 응용 프로그램 폴더로 옮기세요. **원작 게임 데이터는 별도로 필요합니다.**
-          첫 실행 시 원작 `DATA` 또는 Syndicate Plus 설치 폴더를 창에 끌어 놓으세요. 본편과 확장팩이 모두 있으면 시작할 때 캠페인을 고를 수 있습니다. American Revolt 지원은 실험 단계입니다.
-
-          이전 세이브는 그대로 사용할 수 있습니다. 폴더가 이동되면 새 위치를 선택하세요. Option 키를 누른 채 실행해도 설치 화면을 열 수 있습니다.
-
-          OpenSynd is a fork of FreeSynd. This preview adds Korean localization, improved interior rendering and save compatibility.
-          Unzip and move OpenSynd.app to Applications. **Original game files are required and are not included.**
-          Drop the original `DATA` folder or the Syndicate Plus installation onto the setup window. When both campaigns are detected, choose Syndicate or American Revolt (experimental) at launch.
-
-          Existing saves are preserved. If your game folder moves, choose its new location. Hold Option when opening the app to return to setup.
-
-          GPL-2.0 · Developer ID signed and notarized by Apple. Source archives and SHA-256 checksum are available below.
-          NOTES
+            --prerelease --title "OpenSynd $VERSION" *.zip SHA256SUMS --notes-file notes.md

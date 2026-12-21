@@ -161,6 +161,24 @@ Install and Run Freesynd
     Select the original DATA folder or the Plus installation when prompted. The local build
     uses the installed libraries. Keep them installed while running it.
 
+    Publishing a macOS preview (maintainers)
+    ---------------------------------------
+    On Apple Silicon, install Xcode, CMake, Python 3 and GitHub CLI.
+    Sign in with gh and install a Developer ID Application identity in
+    Keychain. Store a validated Apple notarization profile once:
+
+        xcrun notarytool store-credentials OpenSynd
+
+    From a clean checkout matching origin/master, run:
+
+        ./scripts/release-macos.sh v0.9.0-preview.1
+
+    Use the tag matching FREESYND_RELEASE. This publishes a public preview
+    to origin after verification and saves the ZIP and SHA256SUMS under
+    build/releases/<tag>/. Do not run the Actions publisher concurrently.
+    To select another Keychain profile, set NOTARY_PROFILE. With multiple
+    signing identities, set DEVELOPER_ID_SHA1 to the identity fingerprint.
+
 
 Configuring OpenSynd
 ====================
