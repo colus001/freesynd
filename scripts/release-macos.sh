@@ -35,10 +35,5 @@ codesign --verify --strict --deep check/OpenSynd.app
 xcrun stapler validate check/OpenSynd.app
 spctl --assess --type execute --verbose check/OpenSynd.app
 check/OpenSynd.app/Contents/MacOS/OpenSynd --help | grep -Fx "OpenSynd v$version"
-shasum -a 256 "$file" > SHA256SUMS
 cp "$file" "$out/"
-if [[ ${PACKAGE_ONLY:-0} == 1 ]]; then exit 0; fi
-cp SHA256SUMS "$out/"
-sed "s|@SOURCE@|https://raw.githubusercontent.com/$repo/$sha|g" docs/macOS-preview.md > notes.md
-gh release create "$tag" --repo "$repo" --target "$sha" --prerelease \
-  --title "OpenSynd $version" "$file" SHA256SUMS --notes-file notes.md
+echo "Verified: $out/$file"

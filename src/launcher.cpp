@@ -57,7 +57,7 @@ bool startLauncher(const std::string &ini) {
             folder = File::originalDataFullPath("", false);
         }
     }
-    const bool prefer = conf.read("last_campaign", std::string()) == "revolt";
+    const bool prefer = conf.read("last_campaign", std::string(File::isRevolt() ? "revolt" : "base")) == "revolt";
     for (;;) {
         if (folder.empty()) folder = chooseFolder();
         if (folder.empty()) return false;

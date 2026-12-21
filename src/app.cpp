@@ -136,7 +136,7 @@ string App::defaultIniFolder()
 {
     string folder;
 #ifdef _WIN32
-    // Under windows config file is in the same directory as freesynd.exe
+    // The portable Windows build keeps settings next to opensynd.exe.
     folder.assign(exeFolder());
     // Since we're defaulting to the exe's folder, no need to try to create a directory.
 #elif defined(__APPLE__)

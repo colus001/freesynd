@@ -44,7 +44,7 @@ copy_deps() {
   done < <(objdump -p "$1" | awk '/DLL Name:/ {print $3}' | tr -d '\r')
 }
 for binary in "$pkg"/*.exe "$pkg"/*.dll; do copy_deps "$binary"; done
-for dir in "$MINGW_PREFIX"/share/licenses/{SDL*,sdl*,libpng,zlib,gcc*}; do
+for dir in "$MINGW_PREFIX"/share/licenses/{SDL*,sdl*,libpng,zlib,gcc*,libiconv*,winpthreads*,libwinpthread*}; do
   if [[ -d "$dir" ]]; then cp -r "$dir" "$pkg/licenses/"; fi
 done
 version=$("$pkg/opensynd.exe" --help | tr -d '\r' | sed -n '1s/^OpenSynd v//p')
