@@ -1,61 +1,62 @@
+# filename original plus plus_sb16 revolt revolt_sb16 (hex CRC32, - repeats previous column)
 col01.dat d5b20832
 game01.dat 1744a4bb
 game02.dat 5d2131fe
 game03.dat 50bf72fb
 game04.dat 538da04f
-game05.dat f27498f8
+game05.dat f27498f8 - - 0cc1d1b6
 game06.dat 7d650182
 game07.dat afda7a3c
-game08.dat 7c2a9588
+game08.dat 7c2a9588 - - 4adfe1fa
 game09.dat 72c89c7b
 game10.dat 9e5726a4
 game11.dat 79130ff6
 game12.dat a430560a
 game13.dat fdab1315
-game14.dat da4d8ab5
+game14.dat da4d8ab5 - - 96a1db28
 game15.dat f64905a7
-game16.dat e2720169
-game17.dat 038a2b4f
+game16.dat e2720169 - - 4139d850
+game17.dat 038a2b4f - - 9a74f5ae
 game18.dat a6c4ee1f
 game19.dat c588c97d
 game20.dat ff62cb6c
-game21.dat 148646e8
+game21.dat 148646e8 - - e904df80
 game22.dat 626a2a09
-game23.dat 4933e6aa
-game24.dat bb11b334
+game23.dat 4933e6aa - - 0a1e147d
+game24.dat bb11b334 - - 941a9ad2
 game25.dat 8212096c
-game26.dat 262554ea
+game26.dat 262554ea - - 09513fbd
 game27.dat 9ef8629e
 game28.dat 27b8c6bd
-game29.dat c934fcb3
-game30.dat e5eb9c54
+game29.dat c934fcb3 - - 42fd9cf3
+game30.dat e5eb9c54 - - f22a2123
 game31.dat fe0288f6
-game32.dat 0f6093eb
+game32.dat 0f6093eb - - 19f26fe1
 game33.dat ab79ef1e
-game34.dat ecfd5059
+game34.dat ecfd5059 - - 0b4e426b
 game35.dat 1ec7dbab
-game36.dat ea0615a8
-game37.dat 900f09d5
+game36.dat ea0615a8 - - eb209b3d
+game37.dat 900f09d5 - - 3ca4d7ca
 game38.dat ef3a503c
-game39.dat 2cbc56f0
+game39.dat 2cbc56f0 - - 2d21cce1
 game40.dat 3c542982
 game41.dat 74004285
-game42.dat 68ba0b77
+game42.dat 68ba0b77 - - 7c7721e0
 game43.dat 4d8bfc18
-game44.dat b28d9afa
+game44.dat b28d9afa - - a1aacb84
 game45.dat 2b587b9a
-game46.dat a0ede3f1
-game47.dat 53a2a47b
+game46.dat a0ede3f1 - - b9813ceb
+game47.dat 53a2a47b - - 965bbf22
 game48.dat 3d1a0d3d
-game49.dat 4af9012c
+game49.dat 4af9012c - - 9b7b1dcd
 game50.dat 9c452388
 game90.dat ef00fdce
-game91.dat 45b3f1fb
-game92.dat 799dbf67
-game93.dat 9e61f0b6
-game94.dat 43379c79
-game95.dat 27020a8d
-game96.dat 8aed8e9a
+game91.dat 45b3f1fb - - f97d2417
+game92.dat 799dbf67 - - 0e0d553e
+game93.dat 9e61f0b6 - - 108f799a
+game94.dat 43379c79 - - 6c156272
+game95.dat 27020a8d - - ef622c15
+game96.dat 8aed8e9a - - d129ef03
 game97.dat 615d3852
 game98.dat 865f738f
 game99.dat d235ad10
@@ -74,7 +75,7 @@ hpalette.dat 58078cd1
 hpointer.dat 92761909
 hpointer.tab 0ecf607a
 hreq.dat 44da2d8e
-hspr-0.dat 133848aa
+hspr-0.dat 133848aa - - eb19a4a7
 hspr-0.tab e84a61c2
 hsta-0.ani 1c6a3f00
 intro.dat 36518235
@@ -90,7 +91,7 @@ map04.dat c35c3d54
 map05.dat 1083196c
 map06.dat 82a4b067
 map07.dat afd79bda
-map08.dat fc048b2d
+map08.dat fc048b2d - - d86001da
 map09.dat 2b31fca6
 map10.dat a88f6d0a
 map11.dat 575ec14b
@@ -154,206 +155,206 @@ mendwin.dat 1b4cd748
 mfnt-0.dat 190cc7b1
 mfnt-0.tab 7d50eb7b
 mgamewin.dat bfbd6633
-miss01.dat bed631b3
-miss02.dat eae1d9be
-miss03.dat 46213ca1
-miss04.dat 280d2609
-miss05.dat 11e9c950
-miss06.dat 1894b49c
-miss07.dat d9a74a4d
-miss08.dat f15c4995
-miss09.dat 0ac594b9
-miss10.dat bcb9557b
-miss101.dat 322ffcdd
-miss102.dat ee605f74
-miss103.dat b379296d
-miss104.dat 05f6eb7a
-miss105.dat ca79745b
-miss106.dat ddd8e06a
-miss107.dat 1a0be256
-miss108.dat 159d0362
-miss109.dat 8344f71d
-miss11.dat d96014c6
-miss110.dat 37753158
-miss111.dat eeb5f8db
-miss112.dat 6edaf03a
-miss113.dat edf62893
-miss114.dat aee162b0
-miss115.dat 4251c260
-miss116.dat e202c5ab
-miss117.dat 96d00e21
-miss118.dat 32cb4164
-miss119.dat 4a2ffcaf
-miss12.dat b47b3bab
-miss120.dat 6eda3a9d
-miss121.dat f39b93c3
-miss122.dat 5f430eb2
-miss123.dat 1f39eaff
-miss124.dat 5383dd54
-miss125.dat 7f94a89d
-miss126.dat 6f9c4045
-miss127.dat 49cf48a9
-miss128.dat f117ffb7
-miss129.dat c15ea7e1
-miss13.dat 35bb7a3d
-miss130.dat db5a032d
-miss131.dat 136ae13a
-miss132.dat ac1487f9
-miss133.dat c89403e7
-miss134.dat 692a0d3f
-miss135.dat 5213c974
-miss136.dat ab36c955
-miss137.dat c6fe6ef9
-miss138.dat 89d0eddc
-miss139.dat a3678844
-miss14.dat aea3254a
-miss140.dat c014203f
-miss141.dat 82ea0dec
-miss142.dat d314292e
-miss143.dat dbd33308
-miss144.dat 6ca621ce
-miss145.dat b072903d
-miss146.dat daf8a240
-miss147.dat b4e61c49
-miss148.dat b8ebdabd
-miss149.dat 25d888c9
-miss15.dat b102159b
-miss150.dat 7becb20c
-miss16.dat 5a9ce37c
-miss17.dat 6a7bcedb
-miss18.dat 947a4a3c
-miss19.dat 64476d49
-miss20.dat c7979c68
-miss201.dat 9019f0cb
-miss202.dat 62d5ed3d
-miss203.dat 2124165d
-miss204.dat 5c7082db
-miss205.dat af3f3ac0
-miss206.dat f91b3636
-miss207.dat 8dd7fa38
-miss208.dat 80e16972
-miss209.dat 602cb14e
-miss21.dat bd508f50
-miss210.dat e7f10f97
-miss211.dat d3521d86
-miss212.dat 3e5193fb
-miss213.dat 8c255be4
-miss214.dat c8e4f919
-miss215.dat ffe062f3
-miss216.dat e120ae46
-miss217.dat 29e8420f
-miss218.dat 47a1dfd7
-miss219.dat cf4a3f72
-miss22.dat d153417d
-miss220.dat 06e9f795
-miss221.dat 3f315059
-miss222.dat f2bec21a
-miss223.dat 5d5bd825
-miss224.dat 65f0d47b
-miss225.dat 5544d473
-miss226.dat 78b82433
-miss227.dat ccb49de7
-miss228.dat d7d7cb10
-miss229.dat ffe3f90e
-miss23.dat 8667547f
-miss230.dat 84f66e71
-miss231.dat 5518213f
-miss232.dat 31d1dc53
-miss233.dat ca047fb9
-miss234.dat 3d747260
-miss235.dat dd991073
-miss236.dat a86baff3
-miss237.dat e737ce6b
-miss238.dat 72d02b90
-miss239.dat 5a418418
-miss24.dat 24cb3416
-miss240.dat b3cb90f0
-miss241.dat 88edeecf
-miss242.dat 200df2bd
-miss243.dat 100855a2
-miss244.dat 145eb0d8
-miss245.dat b1fa2b04
-miss246.dat b3a190c5
-miss247.dat 4cc18c1c
-miss248.dat 9b381c24
-miss249.dat 29c8b7ba
-miss25.dat 463f7116
-miss250.dat 15e040a4
-miss26.dat 4e692df4
-miss27.dat cee042ac
-miss28.dat db20d85e
-miss29.dat 562bc3a1
-miss30.dat c167b231
-miss301.dat 528f0f3e
-miss302.dat 37b36bfc
-miss303.dat 4c7869e6
-miss304.dat c702ae42
-miss305.dat 45d241d9
-miss306.dat 4e6b1fb3
-miss307.dat 7cfbaf25
-miss308.dat d1103198
-miss309.dat 6602a426
-miss31.dat a8aab131
-miss310.dat a5449b62
-miss311.dat 202b33bd
-miss312.dat 64034c54
-miss313.dat 70693666
-miss314.dat d3386c31
-miss315.dat a01ad06c
-miss316.dat 291edbc5
-miss317.dat a6167070
-miss318.dat 8ef1c002
-miss319.dat cf089484
-miss32.dat c9de0185
-miss320.dat de230282
-miss321.dat a17810f2
-miss322.dat 1018f044
-miss323.dat 3288e49e
-miss324.dat e833f45e
-miss325.dat 5cd14741
-miss326.dat 500e6811
-miss327.dat 4a349368
-miss328.dat 21e82ae0
-miss329.dat 8d2f5a17
-miss33.dat 93b19d78
-miss330.dat 446335f3
-miss331.dat f6a87fe5
-miss332.dat 0b395d83
-miss333.dat c398f747
-miss334.dat 94720a7d
-miss335.dat 85706da9
-miss336.dat 3bbdca5a
-miss337.dat f4dce412
-miss338.dat bbbce892
-miss339.dat 93b272f1
-miss34.dat 7e1e4d0d
-miss340.dat 7e23bf25
-miss341.dat c4efc885
-miss342.dat bfc81079
-miss343.dat 74faa1b2
-miss344.dat aabc644d
-miss345.dat cb03bf06
-miss346.dat f9d0698f
-miss347.dat 6fd30ac9
-miss348.dat 56093898
-miss349.dat a663fe4f
-miss35.dat dd17784b
-miss350.dat fc870525
-miss36.dat 088e7129
-miss37.dat 89feb53d
-miss38.dat 21372d4f
-miss39.dat 90971735
-miss40.dat 3dc333ce
-miss41.dat 197a8fd7
-miss42.dat 111609ef
-miss43.dat 82ffaade
-miss44.dat 4208f13f
-miss45.dat 6595f43e
-miss46.dat e5651ef4
-miss47.dat a53584ee
-miss48.dat a768e6c3
-miss49.dat cdb9e1fa
-miss50.dat aab31c33
+miss01.dat bed631b3 7fa36723
+miss02.dat eae1d9be 909cd6b6
+miss03.dat 46213ca1 ecd488bd
+miss04.dat 280d2609 8b18ebda
+miss05.dat 11e9c950 bc8d9073 - d15be15e
+miss06.dat 1894b49c 93a6664d
+miss07.dat d9a74a4d 66aa74a6
+miss08.dat f15c4995 d99beb47 - 64fca39f
+miss09.dat 0ac594b9 b9ca8387
+miss10.dat bcb9557b d4419690
+miss101.dat 322ffcdd 6eb6f24d - 41f3fa61
+miss102.dat ee605f74 38aae45d
+miss103.dat b379296d 333b39cc
+miss104.dat 05f6eb7a ec542db3
+miss105.dat ca79745b fa698621 - 6d4f0ee0
+miss106.dat ddd8e06a 7b614820
+miss107.dat 1a0be256 fa1e0ef0
+miss108.dat 159d0362 c9642c55 - c0725a44
+miss109.dat 8344f71d fad8099f
+miss11.dat d96014c6 97286143
+miss110.dat 37753158 57742edf
+miss111.dat eeb5f8db 90c0c9f5 - 9b0c9370
+miss112.dat 6edaf03a b665dfad - e2d55814
+miss113.dat edf62893 ada63b2c - 159827e6
+miss114.dat aee162b0 96d76c3d - 5a43b533
+miss115.dat 4251c260 b89e9592 - 78cbbe95
+miss116.dat e202c5ab 489823bc - e6e47722
+miss117.dat 96d00e21 8f96c343 - d2cb98f2
+miss118.dat 32cb4164 ff6a9279
+miss119.dat 4a2ffcaf 7f8c528e
+miss12.dat b47b3bab 4e5f7521
+miss120.dat 6eda3a9d cccd05ec
+miss121.dat f39b93c3 d7219936 - 753de8f5
+miss122.dat 5f430eb2 a902953f
+miss123.dat 1f39eaff 8332a6c9 - ad6da453
+miss124.dat 5383dd54 b4438124 - dde98714
+miss125.dat 7f94a89d 6731a2d0 - 81155593
+miss126.dat 6f9c4045 4b168fa4 - 8a15e25c
+miss127.dat 49cf48a9 16d58b43
+miss128.dat f117ffb7 89764fe8
+miss129.dat c15ea7e1 5f15a2de - b1b673ac
+miss13.dat 35bb7a3d e10584c8
+miss130.dat db5a032d ddb48ac4 - 8dddf7e7
+miss131.dat 136ae13a 10045669 - cafe9624
+miss132.dat ac1487f9 8f7080f0 - 807a7bbe
+miss133.dat c89403e7 ad7fd98f - 04d11c89
+miss134.dat 692a0d3f f211e46c - 19cada1d
+miss135.dat 5213c974 997be9ad - 2897f37d
+miss136.dat ab36c955 53d665ed - cd8edc1a
+miss137.dat c6fe6ef9 7fe8b75e - 7c092452
+miss138.dat 89d0eddc 6398f136
+miss139.dat a3678844 9c51ef34 - 736d9b3c
+miss14.dat aea3254a 5c4cae61 - 3c585fcf
+miss140.dat c014203f 9835850e
+miss141.dat 82ea0dec 7bcb405d
+miss142.dat d314292e 02c16982 - 5880a051
+miss143.dat dbd33308 c39e0003
+miss144.dat 6ca621ce 6499c93b - 3769cffa
+miss145.dat b072903d 85068985
+miss146.dat daf8a240 a7d13ef9 - 25bc663a
+miss147.dat b4e61c49 40d95b80 - e78da9e1
+miss148.dat b8ebdabd 56652cd6
+miss149.dat 25d888c9 1b43b9a6 - b5aec969
+miss15.dat b102159b 8047f1c5
+miss150.dat 7becb20c ad4fe254 - e82b0046
+miss16.dat 5a9ce37c 4e810a18 - f015e4a1
+miss17.dat 6a7bcedb 6ea8a45b - 8132b1be
+miss18.dat 947a4a3c 64f4ff73
+miss19.dat 64476d49 a6c039db
+miss20.dat c7979c68 a5eb9006
+miss201.dat 9019f0cb 8d8d08bb
+miss202.dat 62d5ed3d 82213496
+miss203.dat 2124165d db5f390c
+miss204.dat 5c7082db ab93ed85
+miss205.dat af3f3ac0 63d0af15 - 9e898f6a
+miss206.dat f91b3636 a74e30d5
+miss207.dat 8dd7fa38 c1eb5759
+miss208.dat 80e16972 fd50789c - 211eeb26
+miss209.dat 602cb14e 11e79222 - ba582e38
+miss21.dat bd508f50 8601e49c - cfca04d2
+miss210.dat e7f10f97 735da8b0
+miss211.dat d3521d86 5993a407
+miss212.dat 3e5193fb b9a2fb5e
+miss213.dat 8c255be4 1b809dd4 - 84709fc6
+miss214.dat c8e4f919 8f1baf2a - ac3978ed
+miss215.dat ffe062f3 f32c4782
+miss216.dat e120ae46 519460b8 - 777b2b31
+miss217.dat 29e8420f 37eb8900 - 6489def9
+miss218.dat 47a1dfd7 770f546f
+miss219.dat cf4a3f72 e650c1d3
+miss22.dat d153417d d9f18e61
+miss220.dat 06e9f795 7f064176
+miss221.dat 3f315059 513bc5e0 - c432776c
+miss222.dat f2bec21a be8cb7d2
+miss223.dat 5d5bd825 82356714 - 4a116b06
+miss224.dat 65f0d47b 964c9500 - 2b1ba018
+miss225.dat 5544d473 236494e4 - 6fb7be43
+miss226.dat 78b82433 aa056474 - 014a64b3
+miss227.dat ccb49de7 f9df2172
+miss228.dat d7d7cb10 7f3b5a55
+miss229.dat ffe3f90e 7526aaa4 - 22185f0e
+miss23.dat 8667547f a8081be2 - 5d9885f8
+miss230.dat 84f66e71 5f0e62ba - abae4243
+miss231.dat 5518213f 03988f91
+miss232.dat 31d1dc53 01bef83f - 3ed7c7f9
+miss233.dat ca047fb9 816ce505
+miss234.dat 3d747260 78c08d24 - ff2f82bd
+miss235.dat dd991073 64ecfbcd
+miss236.dat a86baff3 1f0b043b - ada8b080
+miss237.dat e737ce6b 3699e579 - 7f8a719c
+miss238.dat 72d02b90 e64d2396
+miss239.dat 5a418418 9371de65 - 02a69daa
+miss24.dat 24cb3416 75bf0983 - 23c2bd4b
+miss240.dat b3cb90f0 f35be5b0
+miss241.dat 88edeecf f4f060f7
+miss242.dat 200df2bd 938dd3d3 - d9393f64
+miss243.dat 100855a2 7695d0da
+miss244.dat 145eb0d8 6427ac00 - 32579be7
+miss245.dat b1fa2b04 6b404ba4
+miss246.dat b3a190c5 bf83579e - a9bf20e6
+miss247.dat 4cc18c1c 4f75782e - 6c68024f
+miss248.dat 9b381c24 c3799507
+miss249.dat 29c8b7ba 68521f14 - 7fedc747
+miss25.dat 463f7116 1530ccfb
+miss250.dat 15e040a4 222a161d
+miss26.dat 4e692df4 39642092 - 3621b25e
+miss27.dat cee042ac 5b28d5d6
+miss28.dat db20d85e 50196546
+miss29.dat 562bc3a1 ba4bc443 - c8937829
+miss30.dat c167b231 fd8d6848 - 5e1e2311
+miss301.dat 528f0f3e 7b036739
+miss302.dat 37b36bfc 47314bd4
+miss303.dat 4c7869e6 5cb5e7d6
+miss304.dat c702ae42 f5322f6c
+miss305.dat 45d241d9 1eada995 - 866d5d58
+miss306.dat 4e6b1fb3 8d4aebba
+miss307.dat 7cfbaf25 6a14c497
+miss308.dat d1103198 1b8a951e - 0989f221
+miss309.dat 6602a426 ef58f023
+miss31.dat a8aab131 34ef0868
+miss310.dat a5449b62 ce9bb29a
+miss311.dat 202b33bd 4b65f7a0
+miss312.dat 64034c54 0969f601
+miss313.dat 70693666 1b7510af
+miss314.dat d3386c31 26aa2535 - 515b735b
+miss315.dat a01ad06c cb43870a
+miss316.dat 291edbc5 e5aac1f6 - 7f634d45
+miss317.dat a6167070 3391ebc8 - 3f19d09d
+miss318.dat 8ef1c002 61731616
+miss319.dat cf089484 7a4eafe8
+miss32.dat c9de0185 4a91dd75 - a1a63cb7
+miss320.dat de230282 008e7a29
+miss321.dat a17810f2 ebdd03b9 - a996e5c8
+miss322.dat 1018f044 44ccfbb7
+miss323.dat 3288e49e 5408c558 - 056d2550
+miss324.dat e833f45e a2543cc6 - be9bfe57
+miss325.dat 5cd14741 b05ca574
+miss326.dat 500e6811 39ae4710 - 7b1323cf
+miss327.dat 4a349368 7d6129fb
+miss328.dat 21e82ae0 363fab26
+miss329.dat 8d2f5a17 8a91052c - b104397e
+miss33.dat 93b19d78 1db9241f - 9dfcaf8b
+miss330.dat 446335f3 1a2df61a - 7c2199ca
+miss331.dat f6a87fe5 1e84a61a
+miss332.dat 0b395d83 1ae62eb5 - 009b8062
+miss333.dat c398f747 31e36301
+miss334.dat 94720a7d dd52e9fc - c0ca4a02
+miss335.dat 85706da9 248492aa
+miss336.dat 3bbdca5a 31c6973e - 375c457f
+miss337.dat f4dce412 7d892377 - c788c185
+miss338.dat bbbce892 7a4910d5
+miss339.dat 93b272f1 ba9b512d - 0a0bc4a2
+miss34.dat 7e1e4d0d 169d299e - 0fa32f61
+miss340.dat 7e23bf25 78e137b8
+miss341.dat c4efc885 d1b0fe78
+miss342.dat bfc81079 ead2554c - f972e049
+miss343.dat 74faa1b2 2bd16b4b
+miss344.dat aabc644d 7cb6e55f - ef43235c
+miss345.dat cb03bf06 165a988d
+miss346.dat f9d0698f b114788a - 30c0def6
+miss347.dat 6fd30ac9 f0a13e4b - 8ecf7fa9
+miss348.dat 56093898 f607b3d8
+miss349.dat a663fe4f 9acb1ff5 - e308b63a
+miss35.dat dd17784b 9e8576cd
+miss350.dat fc870525 e4ebdaaf
+miss36.dat 088e7129 5120d9bf - 3b4b0459
+miss37.dat 89feb53d 57178ccb - 1253ee00
+miss38.dat 21372d4f 78a27e91
+miss39.dat 90971735 866298d4 - fcede358
+miss40.dat 3dc333ce 0d302cbd
+miss41.dat 197a8fd7 99854a5f
+miss42.dat 111609ef 55e490e4 - 4b61620d
+miss43.dat 82ffaade 650381b5
+miss44.dat 4208f13f c46100a9 - 050e69a2
+miss45.dat 6595f43e f4cb3a7e
+miss46.dat e5651ef4 e655bd12 - e0a83dc0
+miss47.dat a53584ee 4783a104 - 19c1ac53
+miss48.dat a768e6c3 89155558
+miss49.dat cdb9e1fa 9a23f3a4 - 0778d3ff
+miss50.dat aab31c33 9b4d95c5
 mlogos.dat 1d108f39
 mlosa.dat eaa60842
 mlosaout.dat 2b1299ba
@@ -362,8 +363,8 @@ mmap.dat 3332695a
 mmapblk.dat 11e5fb5f
 mmapout.dat 3be94b9c
 mminlogo.dat 3281e941
-mmulti.dat 79a1c38d
-mmultout.dat 878c036f
+mmulti.dat 79a1c38d - - 319ddde1
+mmultout.dat 878c036f - - bd616ed1
 moption.dat 7b50786b
 moptout.dat 9482a057
 mresout.dat ac23790c
@@ -372,13 +373,13 @@ mscrenup.dat 96191654
 mselect.dat 3029370d
 mselect.pal d244791c
 mselout.dat c1836b3c
-mspr-0.dat fa6284e0
-mspr-0.tab 80ffa179
+mspr-0.dat fa6284e0 - - 800ccee8
+mspr-0.tab 80ffa179 - - 0ecfe251
 mtitle.dat c99ee44f
 sample.ad e0cbb9d8
 sample.opl e0cbb9d8
-sound-0.dat 5ca847bc
-sound-0.tab 52b6464f
+sound-0.dat 5ca847bc - afc82c8c c8708063 a3bb7f92
+sound-0.tab 52b6464f - 3b0bcac5 543f28be 0c129670
 sound-1.dat 54c9d120
 sound-1.tab 0293d8f4
 syngame.xmi 85c0c8d9

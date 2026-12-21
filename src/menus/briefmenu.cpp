@@ -113,9 +113,10 @@ MinimapRenderer::EZoom BriefMenu::toZoomLevel(uint8 enh_lvl) {
         return MinimapRenderer::ZOOM_X3;
     } else if (enh_lvl == 2) {
         return MinimapRenderer::ZOOM_X2;
-    } else {
+    } else if (enh_lvl == 3) {
         return MinimapRenderer::ZOOM_X1;
     }
+    return MinimapRenderer::ZOOM_OVERVIEW;
 }
 
 void BriefMenu::handleShow() {
@@ -139,9 +140,7 @@ void BriefMenu::handleShow() {
     MinimapRenderer::EZoom zoom =
         toZoomLevel(enh_lvl);
 
-    bool drawEnemies = enh_lvl == p_briefing_->nb_enhts();
-
-    mm_renderer_.init(p_briefing_, zoom, drawEnemies);
+    mm_renderer_.init(p_briefing_, zoom, enh_lvl);
 
     updateClock();
 
@@ -322,7 +321,7 @@ void BriefMenu::handleRender(DirtyList &dirtyList) {
 #endif
     // NOTE: enhance levels: 0 = 10px(5), 1 = 8px(4), 2 = 6px(3), 3 - 4px(2),
     // 4 - 2px(1); x = 502(251), y = 218(109), 124x124(62x62)
-    // enemy peds are at maximum enhance lvl
+    // Enemy agents appear at the enhancement marked A.
     // 640x400(320x200), (504, 220) = (252, 110)
     // g_Screen.scale2x(10, 100, pMission->mmax_x_, pMission->mmax_y_,
     //     pMission->minimap_overlay_,0, false);
@@ -363,8 +362,8 @@ void BriefMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
             g_Session.getSelectedBlock().enhanceLevel += 1;
             // zoom in the minimap
             mm_renderer_.zoomOut();
+            mm_renderer_.setEnhancements(g_Session.getSelectedBlock().enhanceLevel);
             if (g_Session.getSelectedBlock().enhanceLevel == p_briefing_->nb_enhts()) {
-                mm_renderer_.setDrawEnemies(true);
                 getOption(enhButId_)->setWidgetEnabled(false);
             }
             redrawMiniMap();

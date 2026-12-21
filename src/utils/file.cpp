@@ -31,6 +31,7 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <algorithm>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -41,6 +42,7 @@
 #endif
 
 #include "file.h"
+#include "ccrc32.h"
 #include "dernc.h"
 #include "log.h"
 #include "portablefile.h"
@@ -48,6 +50,7 @@
 std::string File::dataPath_ = "./data/";
 std::string File::ourDataPath_ = "./data/";
 std::string File::homePath_ = "./";
+bool File::revolt_ = false;
 
 /*!
  * The methods returns a string composed of the root path and given file name.
@@ -60,7 +63,17 @@ std::string File::originalDataFullPath(const std::string& filename, bool upperca
 
     std::string::iterator it;
     for (it = second_part.begin(); it != second_part.end(); it++) {
-        (*it) = uppercase ? toupper(*it) : tolower(*it);
+        *it = tolower(static_cast<unsigned char>(*it));
+    }
+    if (revolt_) {
+        if (second_part == "hspr-0.tab" || second_part == "hspr-0.dat" ||
+            second_part == "mspr-0.tab" || second_part == "mspr-0.dat")
+            second_part.insert(6, "-d");
+        if (second_part == "sound-0.tab" || second_part == "sound-0.dat")
+            second_part[6] = 'd';
+    }
+    if (uppercase) {
+        for (char &c : second_part) c = toupper(static_cast<unsigned char>(c));
     }
 
     return dataPath_ + second_part;
@@ -82,7 +95,7 @@ void File::getFullPathForSaveSlot(int slot, std::string &path) {
     char c = path[path.size() - 1];
     if (c != '\\' && c != '/')
         path.append("/");
-    path.append("save/");
+    path.append(revolt_ ? "save-revolt/" : "save/");
 
     std::ostringstream out;
     if (slot < 10) {
@@ -133,7 +146,67 @@ FILE *File::openOriginalFile(const std::string& filename) {
 
 void File::setDataPath(const std::string& path) {
     dataPath_ = path;
-    LOG(Log::k_FLG_IO, "File", "setDataPath", ("set data path to %s", path.c_str()));
+    // Plus has a separate launcher DATA directory. Prefer the base campaign.
+    for (const char *sub : {"", "SYNDICAT/DATA/", "syndicat/data/", "DATA/", "data/"}) {
+        const std::string candidate = path + sub;
+        if (std::ifstream(candidate + "GAME01.DAT") || std::ifstream(candidate + "game01.dat")) {
+            dataPath_ = candidate;
+            break;
+        }
+    }
+    revolt_ = std::ifstream(dataPath_ + "HSPR-0-D.TAB").good() ||
+              std::ifstream(dataPath_ + "hspr-0-d.tab").good();
+    LOG(Log::k_FLG_IO, "File", "setDataPath", ("set data path to %s", dataPath_.c_str()));
+}
+
+bool File::verifyOriginalData() {
+    std::ifstream manifest(dataFullPath("ref/original_data.crc"));
+    if (!manifest) {
+        fprintf(stderr, "Missing FreeSynd checksum list.\n");
+        return false;
+    }
+    CCRC32 crc;
+    crc.Initialize();
+    const char *editions[] = {"Syndicate", "Plus", "Plus SB16", "American Revolt", "American Revolt SB16"};
+    unsigned candidates = revolt_ ? 0x18 : 0x07;
+    unsigned count = 0;
+    std::string line;
+    while (std::getline(manifest, line)) {
+        std::istringstream row(line);
+        std::string name;
+        if (!(row >> name) || name[0] == '#' || name[0] == ';') continue;
+        unsigned expected[5];
+        if (!(row >> std::hex >> expected[0])) return false;
+        for (int i = 1; i < 5; ++i) {
+            expected[i] = expected[i-1];
+            row >> std::ws;
+            if (row.eof()) {
+                std::fill(expected + i, expected + 5, expected[i-1]);
+                break;
+            }
+            if (row.peek() == '-') row.get();
+            else if (!(row >> expected[i])) return false;
+        }
+
+        int size;
+        uint8 *data = loadOriginalFileToMem(name, size);
+        if (!data) return false;
+        const unsigned actual = crc.FullCRC(data, size);
+        delete[] data;
+        // Require a consistent edition across the entire installation.
+        for (int i = 0; i < 5; ++i) {
+            if (actual != expected[i]) candidates &= ~(1u << i);
+        }
+        if (!candidates) {
+            fprintf(stderr, "Incompatible or mixed Syndicate data: %s\n", name.c_str());
+            return false;
+        }
+        ++count;
+    }
+    if (manifest.bad() || count != 382) return false;
+    for (int i = 0; i < 5; ++i)
+        if (candidates & (1u << i)) printf("Verified %u files: %s\n", count, editions[i]);
+    return true;
 }
 
 void File::setOurDataPath(const std::string& path) {
@@ -146,9 +219,8 @@ void File::setHomePath(const std::string& path) {
     LOG(Log::k_FLG_IO, "File", "setHomePath", ("set home path to %s", path.c_str()));
 }
 
-uint8 *File::loadOriginalFile(const std::string& filename, int &filesize) {
-    uint8 *data = loadOriginalFileToMem(filename, filesize);
-    if (data) {
+static uint8 *decodeOriginalFile(const std::string &filename, uint8 *data, int &filesize) {
+    if (data && filesize >= 4) {
         if (READ_BE_UINT32(data) == RNC_SIGNATURE) {    //File is RNC compressed
             filesize = rnc::unpackedLength(data);
             assert(filesize > 0);
@@ -161,18 +233,48 @@ uint8 *File::loadOriginalFile(const std::string& filename, int &filesize) {
                 FSERR(Log::k_FLG_IO, "File", "loadFile", ("Error loading file: %s!", rnc::errorString(result)));
                 filesize = 0;
                 delete[] buffer;
+                return NULL;
             }
 
             if (result != filesize) {
                 FSERR(Log::k_FLG_IO, "File", "loadFile", ("Uncompressed size mismatch for file %s!\n", filename.c_str()));
                 filesize = 0;
                 delete[] buffer;
+                return NULL;
             }
 
             return buffer;
         }
     }
     return data;
+}
+
+uint8 *File::loadOriginalFile(const std::string& filename, int &filesize) {
+    uint8 *data = loadOriginalFileToMem(filename, filesize);
+    return decodeOriginalFile(filename, data, filesize);
+}
+
+uint8 *File::loadBaseSpriteFile(const std::string &filename, int &filesize) {
+    // Both Plus trees keep SYNDICAT and DATADISK side by side. Validate
+    // optional common assets before passing them to the sprite decoder.
+    std::ifstream manifest(dataFullPath("ref/original_data.crc"));
+    std::string line;
+    while (std::getline(manifest, line)) {
+        std::istringstream row(line);
+        std::string name;
+        unsigned expected;
+        if (!(row >> name >> std::hex >> expected) || name != filename) continue;
+        uint8 *data = loadOriginalFileToMem("../../syndicat/data/" + name, filesize);
+        if (!data) return nullptr;
+        CCRC32 crc;
+        crc.Initialize();
+        if (crc.FullCRC(data, filesize) == expected)
+            return decodeOriginalFile(name, data, filesize);
+        delete[] data;
+        break;
+    }
+    filesize = 0;
+    return nullptr;
 }
 
 void File::processSaveFile(const std::string& filename, std::vector<std::string> &files) {
@@ -217,7 +319,7 @@ void File::getGameSavedNames(std::vector<std::string> &files) {
     char c = savePath[savePath.size() - 1];
     if (c != '\\' && c != '/')
         savePath.append("/");
-    savePath.append("save");
+    savePath.append(revolt_ ? "save-revolt" : "save");
 
 #ifdef _WIN32
     SECURITY_ATTRIBUTES sa;

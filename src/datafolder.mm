@@ -13,12 +13,12 @@ std::string chooseDataFolder(bool korean, bool retry) {
         panel.prompt = korean ? @"폴더 선택" : @"Select folder";
         if (korean) {
             panel.message = retry
-                ? @"선택한 폴더의 파일이 없거나 버전이 맞지 않습니다. Syndicate 정식판의 DATA 폴더를 다시 선택하세요."
-                : @"게임 데이터를 확인할 수 없습니다. Syndicate 원작 정식판의 DATA 폴더를 선택하세요. 데모판은 지원하지 않습니다.";
+                ? @"파일이 없거나 버전이 맞지 않습니다. 원작 DATA, Plus 설치 폴더 또는 확장팩의 DATADISK 폴더를 선택하세요."
+                : @"원작 DATA 또는 Plus 설치 폴더를 선택하세요. American Revolt(실험적 지원)는 DATADISK 폴더를 선택하세요.";
         } else {
             panel.message = retry
-                ? @"Files are missing or incompatible. Choose the original Syndicate DATA folder again."
-                : @"Game data unavailable. Choose the DATA folder from the original full version of Syndicate. The demo is unsupported.";
+                ? @"Files missing or incompatible. Choose DATA, the Plus installation, or DATADISK."
+                : @"Choose the original DATA folder, the Plus installation or DATADISK for American Revolt (experimental).";
         }
         if ([panel runModal] == NSModalResponseOK)
             return std::string(panel.URL.fileSystemRepresentation);

@@ -21,6 +21,7 @@
  ************************************************************************/
 
 #include "app.h"
+#include <algorithm>
 #include "menus/minimaprenderer.h"
 #include "core/missionbriefing.h"
 #include "mission.h"
@@ -42,12 +43,12 @@ BriefMinimapRenderer::BriefMinimapRenderer() : mm_timer(500) {
 }
 
 /*!
- * Init the renderer with a new mission, zoom level and draw_enemies params.
+ * Init the renderer with a new mission and purchased enhancements.
  */
-void BriefMinimapRenderer::init(MissionBriefing *p_briefing, EZoom zoom, bool draw_enemies) {
+void BriefMinimapRenderer::init(MissionBriefing *p_briefing, EZoom zoom, int enhancementLevel) {
     p_mb_ = p_briefing;
     setZoom(zoom);
-    b_draw_enemies_ = draw_enemies;
+    setEnhancements(enhancementLevel);
     mm_timer.reset();
     minimap_blink_ = 0;
 
@@ -56,11 +57,16 @@ void BriefMinimapRenderer::init(MissionBriefing *p_briefing, EZoom zoom, bool dr
     initMinimapLocation();
 }
 
+void BriefMinimapRenderer::setEnhancements(int level) {
+    b_draw_enemies_ = p_mb_->hasEnhancement(level, 'A');
+}
+
 /*!
  * Centers the minimap on the starting position of agents
  */
 void BriefMinimapRenderer::initMinimapLocation() {
     bool found = false;
+    world_tx_ = world_ty_ = 0;
     int maxx = p_mb_->minimap()->max_x();
     int maxy = p_mb_->minimap()->max_y();
 
@@ -88,15 +94,11 @@ void BriefMinimapRenderer::initMinimapLocation() {
  */
 void BriefMinimapRenderer::clipMinimapToRightAndDown() {
     if ((world_tx_ + mm_maxtile_) >= p_mb_->minimap()->max_x()) {
-        // We assume that map size in tiles (p_mission_->mmax_x_)
-        // is bigger than the minimap size (mm_maxtile_)
-        world_tx_ = p_mb_->minimap()->max_x() - mm_maxtile_;
+        world_tx_ = std::max(0, p_mb_->minimap()->max_x() - mm_maxtile_);
     }
 
     if ((world_ty_ + mm_maxtile_) >= p_mb_->minimap()->max_y()) {
-        // We assume that map size in tiles (p_mission_->mmax_y_)
-        // is bigger than the minimap size (mm_maxtile_)
-        world_ty_ = p_mb_->minimap()->max_y() - mm_maxtile_;
+        world_ty_ = std::max(0, p_mb_->minimap()->max_y() - mm_maxtile_);
     }
 }
 
@@ -107,6 +109,9 @@ void BriefMinimapRenderer::updateRenderingInfos() {
 
 void BriefMinimapRenderer::zoomOut() {
     switch (zoom_) {
+    case ZOOM_X1:
+        setZoom(ZOOM_OVERVIEW);
+        break;
     case ZOOM_X2:
         setZoom(ZOOM_X1);
         break;
@@ -188,9 +193,9 @@ void BriefMinimapRenderer::scrollDown() {
  * \param screen_y Y coord in absolute pixels.
  */
 void BriefMinimapRenderer::render(uint16 screen_x, uint16 screen_y) {
-    for (uint16 tx = world_tx_; tx < (world_tx_ + mm_maxtile_); tx++) {
+    for (uint16 tx = world_tx_; tx < world_tx_ + mm_maxtile_ && tx < p_mb_->minimap()->max_x(); tx++) {
         uint16 xc = screen_x + (tx - world_tx_) * pixpertile_;
-        for (uint16 ty = world_ty_; ty < (world_ty_ + mm_maxtile_); ty++) {
+        for (uint16 ty = world_ty_; ty < world_ty_ + mm_maxtile_ && ty < p_mb_->minimap()->max_y(); ty++) {
             uint8 c = p_mb_->getMinimapOverlay(tx, ty);
             switch (c) {
                 case 0:

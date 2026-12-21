@@ -149,23 +149,6 @@ void GameController::handle_mission_end(Mission *p_mission) {
     if (p_mission->completed()) {
         g_Session.mark_selected_block_completed();
 
-        // Make the next missions available
-        Block &blk = g_Session.getSelectedBlock();
-        if (blk.next != NULL) {
-            char s[50];
-            strcpy(s, blk.next);
-            char *token = strtok(s, ":");
-            while ( token != NULL ) {
-                int id = atoi(token);
-                Block &next_blk = g_Session.getBlock(id);
-                if (next_blk.status == BLK_UNAVAIL) {
-                    // Make available only if the mission is not already finished
-                    next_blk.status = BLK_AVAIL;
-                }
-                token = strtok(NULL, ":");
-            }
-        }
-
         // simulate other syndicates activity
         simulate_enemy_moves();
     }
@@ -197,6 +180,10 @@ void GameController::simulate_enemy_moves() {
 
     // Computes how many movements (ie change country ownership) we will simulate
     int nb_mvt = get_nb_mvt_for_active_synds(nb_active_synds);
+    // Each territory may change hands only once per turn.
+    int remaining = 0;
+    for (const auto &blocks : blocks_per_synd) remaining += blocks.size();
+    if (nb_mvt > remaining) nb_mvt = remaining;
 
     // Simulate movements
 

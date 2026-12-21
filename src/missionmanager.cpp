@@ -87,7 +87,9 @@ MissionBriefing *MissionManager::loadBriefing(int n) {
             sprintf(tmp, MISSION_PATTERN_FR, n);
             break;
         case AppContext::ITALIAN:
-            sprintf(tmp, MISSION_PATTERN_IT, n);
+            // DATADISK/MISS213 has no cost tables. Use the English briefing
+            // if Mozambique rebels and the player needs to retake it.
+            sprintf(tmp, File::isRevolt() && n == 13 ? MISSION_PATTERN_EN : MISSION_PATTERN_IT, n);
             break;
         case AppContext::GERMAN:
             sprintf(tmp, MISSION_PATTERN_GE, n);
@@ -177,9 +179,11 @@ bool MissionManager::load_level_data(int n, LevelData::LevelDataAll &level_data)
         return false;
     }
 
-#if 1
+    if (size < 114058 + static_cast<int>(sizeof(level_data.u11))) {
+        delete[] data;
+        return false;
+    }
     hackMissions(n, data);
-#endif
 
     // Initialize LevelData structure from data read in file
     memset(&level_data, 0, sizeof(level_data));
@@ -196,6 +200,7 @@ bool MissionManager::load_level_data(int n, LevelData::LevelDataAll &level_data)
     copydata(mapinfos, 113960);
     copydata(objectives, 113974);
     copydata(u11, 114058);
+    delete[] data;
 
     return true;
 }

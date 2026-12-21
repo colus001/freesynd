@@ -30,6 +30,7 @@
 #include "utils/configfile.h"
 #include "utils/file.h"
 #include "utils/utf8.h"
+#include <sstream>
 
 const int MissionBriefing::kMaxInfos = MAX_INFOS;
 const int MissionBriefing::kMaxEnht = MAX_ENHT;
@@ -55,7 +56,8 @@ MissionBriefing::~MissionBriefing() {
 void MissionBriefing::loadKoreanText(int mission) {
     std::string translated[MAX_INFOS];
     try {
-        const ConfigFile file(File::dataFullPath("lang/briefings.ko"));
+        const ConfigFile file(File::dataFullPath(File::isRevolt()
+            ? "lang/briefings_revolt.ko" : "lang/briefings.ko"));
         for (int i = 0; i <= i_nb_infos_; ++i) {
             char key[32];
             snprintf(key, sizeof(key), "M%02d_%d", mission, i);
@@ -80,61 +82,56 @@ void MissionBriefing::loadKoreanText(int mission) {
  * \param size
  */
 bool MissionBriefing::loadBriefing(uint8 * missData, int size) {
-    char *miss = reinterpret_cast<char *>(missData);
-    miss[size - 1] = 0;
-
-    // reading infos
-    i_nb_infos_ = 0;
-    while (*miss != '|') {
-        a_info_costs_[i_nb_infos_++] = atoi(miss);
-        miss = strchr(miss, '\n') + 1;
-    }
-
-    miss += 2;
-
-    // reading enhancements
-    i_nb_enhts_ = 0;
-    while (*miss != '|') {
-        a_enhts_costs_[i_nb_enhts_++] = atoi(miss);
-        miss = strchr(miss, '\n') + 1;
-    }
-
-    miss += 2;
-
-    // reading briefing text
-    if (miss) {
-        std::string tmp(miss);
-
-        int start = 0;
-        // We store the default information plus
-        // the additional informations for each level on info
-        for (int i = 0; i < i_nb_infos_+1; i++) {
-            std::size_t idx = tmp.find_first_of('|', start);
-            if (std::string::npos != idx) {
-                a_briefing_[i].assign(tmp.substr(start, idx - start));
-                // skipping "|\n" pair
-                start = idx + 2;
-            } else {
-                a_briefing_[i].assign(tmp.substr(start));
-            }
-            // sometimes text have additional single '\n''s, we will remove them
-            int16 first = -1;
-            size_t sz = a_briefing_[i].size();
-            std::string &str_ref = a_briefing_[i];
-            for (int16 cindx = 0; cindx < (int16)sz; cindx++) {
-                if (str_ref[cindx] == '\n') {
-                    if (first == -1 || (first != -1 && first + 1 != cindx))
-                        first = cindx;
-                    else {
-                        first = -1;
-                    }
-                } else {
-                    if (first != -1 && first + 1 == cindx) {
-                        str_ref[first] = ' ';
-                    }
-                    first = -1;
+    if (!missData || size <= 0) return false;
+    std::string text(reinterpret_cast<char *>(missData), size);
+    size_t start = 0;
+    auto readCosts = [&](int *costs, int &count, int limit, char *flags) {
+        count = 0;
+        while (start < text.size() && text[start] != '|') {
+            size_t end = text.find('\n', start);
+            if (end == std::string::npos || count >= limit) return false;
+            // Enhancement prices can have an O or A suffix.
+            std::istringstream price(text.substr(start, end - start));
+            int value;
+            if (!(price >> value) || value < 0) return false;
+            if (flags) {
+                flags[count] = 0;
+                char flag;
+                if (price >> flag) {
+                    if (flag != 'O' && flag != 'A') return false;
+                    flags[count] = flag;
                 }
             }
+            costs[count++] = value;
+            start = end + 1;
+        }
+        if (start >= text.size()) return false;
+        ++start;
+        if (start < text.size() && text[start] == '\n') ++start;
+        return true;
+    };
+    if (!readCosts(a_info_costs_, i_nb_infos_, MAX_INFOS - 1, nullptr) ||
+        !readCosts(a_enhts_costs_, i_nb_enhts_, MAX_ENHT, enhancementFlags_)) return false;
+
+    if (start >= text.size()) return false;
+    // Some original French/Italian files have fewer sections than prices.
+    // Keep the price indices stable and leave absent sections empty.
+    for (int i = 0; i <= i_nb_infos_; ++i) {
+        std::string &body = a_briefing_[i];
+        body.clear();
+        if (start >= text.size()) continue;
+        // Keep surplus sections with the last level (Plus missions 06/08).
+        size_t end = i == i_nb_infos_ ? std::string::npos : text.find('|', start);
+        body = text.substr(start, end - start);
+        start = end == std::string::npos ? text.size() : end + 1;
+        if (start < text.size() && text[start] == '\n') ++start;
+        for (char &ch : body) {
+            if (ch == '|') ch = '\n';
+        }
+        // Join wrapped lines, preserving paragraph breaks.
+        for (size_t j = 1; j + 1 < body.size(); ++j) {
+            if (body[j] == '\n' && body[j-1] != '\n' && body[j+1] != '\n')
+                body[j] = ' ';
         }
     }
 
@@ -178,10 +175,10 @@ void MissionBriefing::init_minimap(Map *p_map, LevelData::LevelDataAll &level_da
             LevelData::Weapons & wref = level_data.weapons[pin];
             if (wref.desc == 0x05) {
                 pin = READ_LE_UINT16(wref.offset_owner);
-                if (pin != 0) {
+                if (pin >= 2 && pin < 0x5C02) {
                     pin = (pin - 2) / 92; // 92 = ped data size
                     if (pin > 7) {
-                        LevelData::People ped = level_data.people[(pin - 2) / 92];
+                        LevelData::People ped = level_data.people[pin];
                         if (ped.type_ped == 2) {
                             minimap_overlay_[i] = MiniMap::kOverlayEnemyAgent;
                         }

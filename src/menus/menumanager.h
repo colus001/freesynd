@@ -111,6 +111,7 @@ public:
 
     //! Returns true if a menu is being displayed
     bool showingMenu() { return current_ != NULL; }
+    void setTransitionsEnabled(bool enabled) { transitionsEnabled_ = enabled; }
 
     void resetSinceMouseDown() {
         since_mouse_down_ = 0;
@@ -136,6 +137,7 @@ protected:
 protected:
     /** The menu factory.*/
     MenuFactory *pFactory_;
+    bool transitionsEnabled_ = true;
     /** The list of currently loaded menus.*/
     std::map<int, Menu *> menus_;
     /** The current menu being displayed.*/

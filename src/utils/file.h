@@ -38,12 +38,15 @@ class File {
 public:
     //! Sets the path to the original data files.*/
     static void setDataPath(const std::string& path);
+    static bool verifyOriginalData();
+    static bool isRevolt() { return revolt_; }
     //! Sets the path to our data files.*/
     static void setOurDataPath(const std::string& path);
     //! Sets the path to the home of freesynd where freesynd.ini is.*/
     static void setHomePath(const std::string& path);
 
     static uint8 *loadOriginalFile(const std::string& filename, int &filesize);
+    static uint8 *loadBaseSpriteFile(const std::string &filename, int &filesize);
     static FILE *openOriginalFile(const std::string& filename);
 
     //! Returns the full path of the given original game resource using the current root path.
@@ -58,6 +61,7 @@ public:
     static uint8 *loadOriginalFileToMem(const std::string& filename, int &filesize);
 
 private:
+    static bool revolt_;
     static void processSaveFile(const std::string& filename, std::vector<std::string> &files);
     /*! The path to the original game data.*/
     static std::string dataPath_;

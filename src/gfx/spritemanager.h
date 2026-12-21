@@ -42,7 +42,7 @@ public:
     int spriteCount() { return sprite_count_; }
 
     bool loadSprites(uint8 * tabData, int tabSize, uint8 *spriteData,
-            bool rle = false);
+            bool rle = false, bool equipment = false);
     Sprite *sprite(int spriteNum);
     bool drawSpriteXYZ(int spriteNum, int x, int y, int z, bool flipped = false,
             bool x2 = false);

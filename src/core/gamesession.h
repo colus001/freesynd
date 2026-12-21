@@ -77,7 +77,7 @@ typedef struct Block_ {
      */
     Status_Blk status;
     /*! The list of blocks available after finishing this mission.*/
-    const char *next;
+    int next[5]; // Zero-based block indices terminated by -1.
     /*! This is the index in the enemy syndicate array to get the color.
      This field is used if status field is BLK_UNAVAIL or BLK_AVAIL.*/
     uint8 syndicate_owner;
@@ -304,6 +304,7 @@ private:
     Mission *mission_;
     /*! Cheat flag to tell that all missions are playable.*/
     bool enable_all_mis_;
+    void refreshAvailableMissions();
     /*! Cheat flag to enable replay of finished missions. */
     bool replay_mission_;
     /*! Manager for researches. */

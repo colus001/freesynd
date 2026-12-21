@@ -50,6 +50,7 @@ class MinimapRenderer {
      * render a tile.
      */
     enum EZoom {
+        ZOOM_OVERVIEW = 8,
         ZOOM_X1 = 6,
         ZOOM_X2 = 4,
         ZOOM_X3 = 2,
@@ -91,7 +92,7 @@ class BriefMinimapRenderer : public MinimapRenderer {
     //! Class Constructor.
     BriefMinimapRenderer();
     //! Reset the class with a new mission
-    void init(MissionBriefing *p_briefing, EZoom zoom, bool drawEnemies);
+    void init(MissionBriefing *p_briefing, EZoom zoom, int enhancementLevel);
 
     //! update the class with elapsed time
     bool handleTick(int elapsed);
@@ -101,8 +102,7 @@ class BriefMinimapRenderer : public MinimapRenderer {
 
     //! Sets all parameters that depend on zooming level
     void zoomOut();
-    //! Sets the flag whether to draw enemies on the minimap or not
-    void setDrawEnemies(bool draw) { b_draw_enemies_ = draw; }
+    void setEnhancements(int level);
 
     //! Scrolls the minimap to the right
     void scrollRight();

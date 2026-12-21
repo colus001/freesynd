@@ -86,7 +86,7 @@ bool MenuManager::initialize(bool loadIntroFont) {
         return false;
     }
 
-    res = menuSprites_.loadSprites(tabData, tabSize, data, true);
+    res = menuSprites_.loadSprites(tabData, tabSize, data, true, true);
     delete[] tabData;
     delete[] data;
     if (res) {
@@ -249,7 +249,7 @@ void MenuManager::gotoMenu(int menuId) {
  * \param playAnim True if the intro can be played.
  */
 void MenuManager::showMenu(Menu *pMenu) {
-    if (pMenu->hasShowAnim()) {
+    if (transitionsEnabled_ && pMenu->hasShowAnim()) {
         // Stop processing event during menu transitions
         drop_events_ = true;
         FliPlayer fliPlayer(this);
@@ -291,7 +291,7 @@ void MenuManager::showMenu(Menu *pMenu) {
 void MenuManager::leaveMenu(Menu *pMenu) {
     pMenu->leave();
 
-    if (pMenu->hasLeaveAnim()) {
+    if (transitionsEnabled_ && pMenu->hasLeaveAnim()) {
         drop_events_ = true;
         FliPlayer fliPlayer(this);
         uint8 *data;

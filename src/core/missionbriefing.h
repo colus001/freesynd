@@ -66,6 +66,12 @@ class MissionBriefing {
     //! Returns the number of available enhancements
     int nb_enhts() { return i_nb_enhts_; }
 
+    bool hasEnhancement(int level, char flag) const {
+        for (int i = 0; i < level && i < i_nb_enhts_; ++i)
+            if (enhancementFlags_[i] == flag) return true;
+        return false;
+    }
+
     /*!
      * Returns the cost of given info.
      * \param infoIdx informations index.
@@ -120,6 +126,7 @@ class MissionBriefing {
     int i_nb_enhts_;
     /*! An array of prices for each available enhancements for the mission.*/
     int a_enhts_costs_[MAX_ENHT];
+    char enhancementFlags_[MAX_ENHT] = {};
     /*! The minimap displayed in the brief menu.*/
     MiniMap *p_minimap_;
     /*! This grid holds position of agents on the minimap.*/

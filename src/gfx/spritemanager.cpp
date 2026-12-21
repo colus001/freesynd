@@ -27,6 +27,7 @@
 
 #include "gfx/spritemanager.h"
 #include "utils/file.h"
+#include <memory>
 
 SpriteManager::SpriteManager():sprites_(NULL), sprite_count_(0)
 {
@@ -47,7 +48,7 @@ void SpriteManager::clear()
 }
 
 bool SpriteManager::loadSprites(uint8 * tabData, int tabSize,
-                                uint8 * spriteData, bool rle)
+                                uint8 * spriteData, bool rle, bool equipment)
 {
     assert(tabData);
     assert(spriteData);
@@ -56,8 +57,26 @@ bool SpriteManager::loadSprites(uint8 * tabData, int tabSize,
     sprites_ = new Sprite[sprite_count_];
     assert(sprites_);
 
+    // Revolt replaces the pistol and access card with Air Raid and Clone
+    // Shield. Use the base art only for the equipment FreeSynd implements.
+    std::unique_ptr<uint8[]> baseTab, baseData;
+    if (equipment && File::isRevolt()) {
+        int baseTabSize, size;
+        const std::string bank = rle ? "mspr-0" : "hspr-0";
+        baseTab.reset(File::loadBaseSpriteFile(bank + ".tab", baseTabSize));
+        baseData.reset(File::loadBaseSpriteFile(bank + ".dat", size));
+        if (!baseTab || !baseData || baseTabSize != tabSize) {
+            fprintf(stderr, "Missing compatible SYNDICAT/DATA art for %s; using DATADISK icons.\n",
+                    bank.c_str());
+            baseTab.reset();
+        }
+    }
     for (int i = 0; i < sprite_count_; ++i) {
-        if (!sprites_[i].loadSprite(tabData, spriteData, i, rle)) {
+        const bool baseIcon = baseTab && (rle
+            ? (i == 15 || i == 26 || i == 65 || i == 76)
+            : (i == 1603 || i == 1614 || i == 1643 || i == 1654));
+        if (!sprites_[i].loadSprite(baseIcon ? baseTab.get() : tabData,
+                                    baseIcon ? baseData.get() : spriteData, i, rle)) {
             printf("Failed to load sprite: %d\n", i);
         }
     }
@@ -103,16 +122,10 @@ void GameSpriteManager::load()
 {
     int tabSize, size;
     uint8 *tabData, *data;
-#if 1
     tabData = File::loadOriginalFile("hspr-0.tab", tabSize);
     data = File::loadOriginalFile("hspr-0.dat", size);
     printf("Loaded %d sprites from hspr-0.dat\n", tabSize / 6);
-#else
-    tabData = File::loadOriginalFile("hspr-0-d.tab", tabSize);
-    data = File::loadOriginalFile("hspr-0-d.dat", size);
-    printf("Loading %d sprites from hspr-0-d.dat\n", tabSize / 6);
-#endif
-    loadSprites(tabData, tabSize, data);
+    loadSprites(tabData, tabSize, data, false, true);
     delete[] tabData;
     delete[] data;
 
