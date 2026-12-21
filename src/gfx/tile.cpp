@@ -44,7 +44,7 @@ Tile::~Tile()
     delete[] a_pixels_;
 }
 
-bool Tile::drawTo(uint8 * screen, int swidth, int sheight, int x, int y)
+bool Tile::drawTo(uint8 * screen, int swidth, int sheight, int x, int y, bool translucent)
 {
     if (x + TILE_WIDTH < 0 || y + TILE_HEIGHT < 0
         || x >= swidth || y >= sheight)
@@ -69,7 +69,9 @@ bool Tile::drawTo(uint8 * screen, int swidth, int sheight, int x, int y)
         ptr_screen += swidth;
         for (int i = xlow; i < xhigh; ++i) {
             uint8 c = *cp_ptr_a_pixels++;
-            if (c != 255)
+            // The frame buffer is indexed. Keep one pixel in four, anchored
+            // to the tile so the stipple stays still when the camera scrolls.
+            if (c != 255 && (!translucent || ((i - x + 2 * (j - y)) & 3) == 0))
                 *cp_ptr_screen = c;
             ++cp_ptr_screen;
         }
@@ -77,9 +79,9 @@ bool Tile::drawTo(uint8 * screen, int swidth, int sheight, int x, int y)
     return true;
 }
 
-bool Tile::drawToScreen(int x, int y)
+bool Tile::drawToScreen(int x, int y, bool translucent)
 {
-    return drawTo((uint8*) g_Screen.pixels(), g_Screen.gameScreenWidth(), g_Screen.gameScreenHeight(), x, y);
+    return drawTo((uint8*) g_Screen.pixels(), g_Screen.gameScreenWidth(), g_Screen.gameScreenHeight(), x, y, translucent);
 }
 
 uint8 Tile::getWalkData() {

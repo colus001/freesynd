@@ -35,11 +35,80 @@
 #include "gfx/tile.h"
 #include "system.h"
 #include "menus/squadselection.h"
+#include <algorithm>
 
 void MapRenderer::init(Mission *pMission, SquadSelection *pSelection) {
     pMission_ = pMission;
     pMap_ = pMission->get_map();
     pSelection_ = pSelection;
+    indexRoofs();
+}
+
+int MapRenderer::roofIndex(int x, int y, int z) const {
+    return (y * pMap_->maxX() + x) * pMap_->maxZ() + z;
+}
+
+void MapRenderer::indexRoofs() {
+    const int width = pMap_->maxX(), height = pMap_->maxY(), levels = pMap_->maxZ();
+    roofIds_.assign(width * height * levels, 0);
+    roofCutoff_.assign(1, levels);
+    std::vector<TilePoint> pending;
+    // Group connected roof tiles once per mission, including stacked sections.
+    // The same tile graphics may also be used on unrelated buildings.
+    const int offsets[][3] = {{1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1}};
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            for (int z = 1; z < levels; ++z) {
+                int &root = roofIds_[roofIndex(x, y, z)];
+                if (root || pMap_->getTileAt(x, y, z)->type() != Tile::kRoof)
+                    continue;
+                root = static_cast<int>(roofCutoff_.size());
+                roofCutoff_.push_back(levels);
+                pending.emplace_back(x, y, z);
+                while (!pending.empty()) {
+                    TilePoint pt = pending.back();
+                    pending.pop_back();
+                    for (const auto &offset : offsets) {
+                        int nx = pt.tx + offset[0], ny = pt.ty + offset[1], nz = pt.tz + offset[2];
+                        if (nx < 0 || nx >= width || ny < 0 || ny >= height || nz < 1 || nz >= levels)
+                            continue;
+                        int &id = roofIds_[roofIndex(nx, ny, nz)];
+                        Tile *next = pMap_->getTileAt(nx, ny, nz);
+                        // Sloped eaves use stair graphics. Include the edge,
+                        // often one level below the ridge, without following
+                        // stairs into an adjacent building.
+                        if (!offset[2]) {
+                            if (next->isStairs())
+                                id = root;
+                            if (nz > 1 && pMap_->getTileAt(nx, ny, nz - 1)->isStairs())
+                                roofIds_[roofIndex(nx, ny, nz - 1)] = root;
+                        }
+                        if (id || next->type() != Tile::kRoof)
+                            continue;
+                        id = root;
+                        pending.emplace_back(nx, ny, nz);
+                    }
+                }
+            }
+        }
+    }
+}
+
+void MapRenderer::updateOccupiedRoofs() {
+    std::fill(roofCutoff_.begin(), roofCutoff_.end(), pMap_->maxZ());
+    for (size_t slot = 0; slot < AgentManager::kMaxSlot; ++slot) {
+        PedInstance *agent = pMission_->getSquad()->member(slot);
+        if (!agent || !agent->isAlive() || agent->map() == -1)
+            continue;
+        int x = agent->tileX(), y = agent->tileY();
+        if (x < 0 || x >= pMap_->maxX() || y < 0 || y >= pMap_->maxY() || agent->tileZ() < 0)
+            continue;
+        for (int z = agent->tileZ() + 1; z < pMap_->maxZ(); ++z) {
+            int id = roofIds_[roofIndex(x, y, z)];
+            if (id)
+                roofCutoff_[id] = std::min(roofCutoff_[id], agent->tileZ());
+        }
+    }
 }
 
 /**
@@ -59,6 +128,7 @@ void MapRenderer::render(const Point2D &viewport) {
     DEBUG_SPEED_INIT
 
     listObjectsToDraw(viewport);
+    updateOccupiedRoofs();
 
     int cmw = viewport.x + Screen::kScreenWidth -
                 Screen::kScreenPanelWidth + 128;
@@ -88,10 +158,6 @@ void MapRenderer::render(const Point2D &viewport) {
                     && screen_w + TILE_WIDTH * 2 < cmw
                     && coord_h >= viewport.y - TILE_HEIGHT * 2
                     && coord_h + TILE_HEIGHT * 2 < cmh) {
-#if 0
-                    if (z > 2)
-                        continue;
-#endif
                     // draw a tile
                     if (tile_z < pMap_->maxZ()) {
                         Tile *p_tile = pMap_->getTileAt(tile_x, tile_y, tile_z);
@@ -102,7 +168,14 @@ void MapRenderer::render(const Point2D &viewport) {
                             if (coord_h - viewport.y < 0)
                                 dy = -(coord_h - viewport.y);
                             if (dx < TILE_WIDTH && dy < TILE_HEIGHT) {
-                                p_tile->drawToScreen(screen_w - cmx, coord_h - viewport.y);
+                                int roof = roofIds_[roofIndex(tile_x, tile_y, tile_z)];
+                                // Upper wall caps can obscure an agent beside the
+                                // facade even after the roof itself is translucent.
+                                if (!roof && tile_z + 1 < pMap_->maxZ()
+                                        && p_tile->type() == Tile::kWall)
+                                    roof = roofIds_[roofIndex(tile_x, tile_y, tile_z + 1)];
+                                p_tile->drawToScreen(screen_w - cmx, coord_h - viewport.y,
+                                                     tile_z > roofCutoff_[roof]);
                             }
                         }
                     }

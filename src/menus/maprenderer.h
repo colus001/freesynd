@@ -170,11 +170,18 @@ private:
     int drawObjectsOnTile(const TilePoint & tilePos, const Point2D &screenPos);
     void addObjectToDraw(MapObject *pObject);
     void freeUnreleasedResources();
+    void indexRoofs();
+    void updateOccupiedRoofs();
+    int roofIndex(int x, int y, int z) const;
 
 private:
     Mission *pMission_;
     Map *pMap_;
     SquadSelection *pSelection_;
+    // Component zero means the tile is not part of a roof.
+    std::vector<int> roofIds_;
+    // Lowest occupied level beneath each roof, or maxZ if unoccupied.
+    std::vector<int> roofCutoff_;
 
     Pool<ObjectToDraw> pool_;
     /*! This map contains for each tile the list of objects to draw.*/

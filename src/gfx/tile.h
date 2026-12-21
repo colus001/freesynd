@@ -94,9 +94,9 @@ public:
     uint8 getWalkData();
 
     //! Draws the tile to the given surface
-    bool drawTo(uint8 *screen, int swidth, int sheight, int x, int y);
+    bool drawTo(uint8 *screen, int swidth, int sheight, int x, int y, bool translucent = false);
     //! Draws the tile to the screen
-    bool drawToScreen(int x, int y);
+    bool drawToScreen(int x, int y, bool translucent = false);
 
     inline bool notTransparent() { return not_alpha_; }
 
