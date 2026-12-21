@@ -11,16 +11,16 @@ data_dir in freesynd.ini (see "Configuring OpenSynd" below).
 At first run OpenSynd will test files located in your Syndicate "DATA" directory
 to verify that required files are present and are correct.
 
-  On macOS, drop your installed game folder on the setup window or click
-Choose Folder. For Plus, select the folder containing SYNDICAT and DATADISK.
+  Select the game folder on first launch. macOS also supports dropping it
+onto the setup window. For Plus, select the folder containing SYNDICAT and DATADISK.
 OpenSynd checks each campaign independently and prefers valid Sound Blaster
 16 data if available. With both campaigns installed, press 1 for Syndicate
 or 2 for American Revolt. The last choice is focused on the next launch.
 With just one valid campaign, the game opens directly unless errors need
 your attention. Syndicate Wars is unsupported.
 
-  If an installation moves, reconnect the drive and click Retry or select
-the new location. Hold Option during startup to reopen setup. The OpenSynd
+  If an installation moves, reconnect the drive or select the new location.
+On macOS, hold Option during startup to reopen setup. The OpenSynd
 menu lets you check game files, show the current save folder in Finder or
 choose a different installation for the next launch. Cancelling setup
 leaves the previous configuration intact.
@@ -46,7 +46,7 @@ eight frames and aborts it. It does not play to victory.
 
 Required Libraries
 ==================
-  Freesynd needs the following libraries to build and run :
+  OpenSynd requires CMake, a C++17 compiler, and these libraries:
     - SDL2 (2.0.18 or later)
     - SDL2_mixer
     - SDL2_image
@@ -61,7 +61,7 @@ Use your distribution's package manager to install those libraries.
   For other distributions, consult the appropriate documentation.
 
 
-Install and Run Freesynd
+Install and Run OpenSynd
 ========================
 
   * From binary distribution file
@@ -69,12 +69,9 @@ Install and Run Freesynd
 	
      * Windows
      ---------
-        1/ Download and unzip the file in any directory you want.
-           This directory will be called FS_ROOT in the following text.
-	2/ Install original game data files (see chapter "Original Game Data).
-	3/ Optionnaly edit FS_ROOT/bin/freesynd.ini to indicate where to find original 
-	   game data files (see chapter "Configuring OpenSynd")
-	4/ Run FS_ROOT/bin/opensynd.exe.
+        Extract the Windows x64 ZIP to a writable folder. Run opensynd.exe
+        inside OpenSynd. Keep the DLLs and data folder next to the executable.
+        On upgrades, preserve freesynd.ini, save and save-revolt.
 
     * Mac Installation
     ------------------
@@ -82,7 +79,10 @@ Install and Run Freesynd
 		
     * Linux Installation
     ------------------
-      See next chapter : Building from source
+      Ubuntu 24.04: in the download folder run
+        sudo apt install ./OpenSynd-0.9.0-preview.2-linux-$(dpkg --print-architecture).deb
+      Start opensynd from the Games menu or a terminal. Install zenity when
+      building from source to enable the graphical folder picker.
 
 
   * Building from packaged source
@@ -161,9 +161,9 @@ Install and Run Freesynd
     Select the original DATA folder or the Plus installation when prompted. The local build
     uses the installed libraries. Keep them installed while running it.
 
-    Publishing a macOS preview (maintainers)
-    ---------------------------------------
-    On Apple Silicon, install Xcode, CMake, Python 3 and GitHub CLI.
+    Publishing a desktop preview (maintainers)
+    -----------------------------------------
+    Install Xcode 26 or newer, CMake, Python 3 and GitHub CLI on macOS.
     Sign in with gh and install a Developer ID Application identity in
     Keychain. Store a validated Apple notarization profile once:
 
@@ -171,11 +171,13 @@ Install and Run Freesynd
 
     From a clean checkout matching origin/master, run:
 
-        ./scripts/release-macos.sh v0.9.0-preview.1
+        ./scripts/release.sh v0.9.0-preview.2
 
-    Use the tag matching FREESYND_RELEASE. This publishes a public preview
-    to origin after verification and saves the ZIP and SHA256SUMS under
-    build/releases/<tag>/. Do not run the Actions publisher concurrently.
+    Use the tag matching FREESYND_RELEASE. The script signs and notarizes a
+    Universal Mac build locally, combines it with the Windows and Linux
+    packages produced by desktop.yml for the same commit, and publishes
+    a preview to origin. Outputs are in build/releases/<tag>/.
+    scripts/release-macos.sh alone packages the Mac build without publishing.
     To select another Keychain profile, set NOTARY_PROFILE. With multiple
     signing identities, set DEVELOPER_ID_SHA1 to the identity fingerprint.
 
@@ -200,10 +202,9 @@ be created at $HOME/.freesynd for your convenience.)
 Run opensynd --help to see usage information.
 
   Here is a description of each of the config file parameters:
-    * test_data: (true/false) Request a data check on other platforms.
-    macOS checks the game data on every launch.
-    * game_root: Installation folder saved by the macOS launcher.
-    * last_campaign: Last selection on macOS (base or revolt).
+    * test_data: Legacy setting. OpenSynd checks game data on every launch.
+    * game_root: Installation folder saved by the launcher.
+    * last_campaign: Last selection (base or revolt).
     * fullscreen: (true/false) If true, the game will run in fullscreen mode.
       Toggle with Alt+Enter or Control+Command+F on Mac.
     * window_scale: Initial scale from 1 to 4 (default 2, 1280x800).
@@ -214,7 +215,7 @@ Run opensynd --help to see usage information.
     * freesynd_data_dir: Path to the FreeSynd "data" directory. This parameter
     should have a sensible default. Only set this if you really need to.
     * data_dir: Original Syndicate DATA directory or Plus installation root. By default,
-    this will be the same as freesynd_data_dir. On macOS, an explicit
+    this will be the same as freesynd_data_dir. An explicit
     --ini path bypasses the launcher and uses data_dir directly. For Plus,
     use SYNDICAT/DATA or DATADISK/DATA under the desired edition.
     * language: 0:english, 1:français, 2:italiano, 3:deutsch, 4:한국어

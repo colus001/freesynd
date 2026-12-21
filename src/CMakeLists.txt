@@ -348,7 +348,8 @@ if (APPLE)
 	target_sources(freesynd PRIVATE ${game_data})
 	set(icon_dir "${PROJECT_SOURCE_DIR}/icon/OpenSynd.icon")
 	execute_process(COMMAND xcodebuild -version OUTPUT_VARIABLE xcode_version ERROR_QUIET)
-	if(xcode_version MATCHES "Xcode ([0-9]+)" AND NOT xcode_version MATCHES "Xcode (1[0-9]|2[0-5])\\.")
+	string(REGEX MATCH "Xcode ([0-9]+)" xcode_match "${xcode_version}")
+	if(xcode_match AND CMAKE_MATCH_1 GREATER_EQUAL 26)
 		set_property(TARGET freesynd APPEND PROPERTY LINK_DEPENDS
 			"${icon_dir}/icon.json" "${icon_dir}/Assets/Agent.png")
 		add_custom_command(TARGET freesynd POST_BUILD

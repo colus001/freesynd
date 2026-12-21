@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Sign, notarize and publish a public GitHub prerelease
+        description: Sign and notarize the Universal ZIP as a workflow artifact
         type: boolean
         default: false
 
@@ -13,10 +13,8 @@ permissions:
 jobs:
   macos:
     if: github.ref == 'refs/heads/master'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
-    outputs:
-      version: ${{ steps.check.outputs.version }}
     env:
       APP: build/dist/src/OpenSynd.app
     steps:
@@ -25,7 +23,6 @@ jobs:
           persist-credentials: false
       - name: Build Universal bundle
         run: |
-          test "$(uname -m)" = arm64
           bash .github/scripts/build-macos.sh
       - name: Check bundle and version
         id: check
@@ -57,7 +54,6 @@ jobs:
           ditto -c -k --keepParent "$APP" "release/$file"
           ditto -x -k "release/$file" "$RUNNER_TEMP/check"
           spctl --assess --type execute --verbose "$RUNNER_TEMP/check/OpenSynd.app"
-          sed "s|@SOURCE@|https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA|g" docs/macOS-preview.md > release/notes.md
           cd release
           shasum -a 256 "$file" > SHA256SUMS
       - uses: actions/upload-artifact@v4
@@ -66,22 +62,3 @@ jobs:
           name: notarized-macos
           path: release/
           if-no-files-found: error
-
-  publish:
-    needs: macos
-    if: inputs.publish
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: notarized-macos
-      - name: Publish verified preview
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.macos.outputs.version }}
-        run: |
-          sha256sum -c SHA256SUMS
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "OpenSynd $VERSION" *.zip SHA256SUMS --notes-file notes.md
