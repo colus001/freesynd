@@ -189,7 +189,7 @@ public:
     //! Returns true if the agent is one of us.
     bool isOurAgent() { return is_our_; }
     //! Return the type of Ped
-    PedType type() { return type_; }
+    PedType type() const { return type_; }
     void setTypeFromValue(uint8 value);
     //! Returns the ped's behaviour
     Behaviour & behaviour() { return behaviour_; }

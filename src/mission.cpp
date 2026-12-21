@@ -2521,8 +2521,17 @@ MapObject * Mission::checkBlockedByObject(WorldPoint * pStartPt, WorldPoint * pE
         }
     }
 
+    const auto *shooter = dynamic_cast<const PedInstance *>(pOrigin);
+    const int security = PedInstance::kPedTypePolice | PedInstance::kPedTypeGuard;
     for (unsigned int i = 0; i < peds_.size(); ++i) {
         PedInstance * p_blocker = peds_[i];
+        // DOS groups agents by eight consecutive slots in the level's People
+        // table. id() preserves that slot even when squad members are absent.
+        if (shooter && p_blocker->type() == PedInstance::kPedTypeAgent &&
+            shooter->id() / 8 == p_blocker->id() / 8)
+            continue;
+        if (shooter && (p_blocker->type() & security) && (shooter->type() & security))
+            continue;
         if (p_blocker->isAlive() && p_blocker != pOrigin && p_blocker->inVehicle() == NULL) {
             if (p_blocker->isBlocker(&copyStartPt, &copyEndPt, inc_xyz)) {
                 int cx = pStartPt->x - copyStartPt.x;
