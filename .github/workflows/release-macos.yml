@@ -1,0 +1,99 @@
+name: macOS preview
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Sign, notarize and publish a public GitHub prerelease
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    if: github.ref == 'refs/heads/master'
+    runs-on: macos-15
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    env:
+      APP: build/dist/src/FreeSynd.app
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Apple Silicon bundle
+        run: |
+          test "$(uname -m)" = arm64
+          brew install sdl2 libpng
+          bash .github/scripts/build-macos.sh
+      - name: Check bundle and version
+        id: check
+        run: |
+          version=$(plutil -extract CFBundleLongVersionString raw "$APP/Contents/Info.plist")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          "$APP/Contents/MacOS/FreeSynd" --help | grep -Fx "FreeSynd v$version"
+          diff -qr data "$APP/Contents/Resources/data"
+      - name: Developer ID signing and Apple notarization
+        if: inputs.publish
+        env:
+          P12_BASE64: ${{ secrets.MACOS_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_P12_PASSWORD }}
+          API_KEY_BASE64: ${{ secrets.APPLE_API_KEY_BASE64 }}
+          KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
+        run: bash .github/scripts/sign-macos.sh
+      - name: Package and verify distribution ZIP
+        if: inputs.publish
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          file="FreeSynd-$VERSION-macOS-arm64.zip"
+          mkdir release
+          ditto -c -k --keepParent "$APP" "release/$file"
+          ditto -x -k "release/$file" "$RUNNER_TEMP/check"
+          spctl --assess --type execute --verbose "$RUNNER_TEMP/check/FreeSynd.app"
+          cd release
+          shasum -a 256 "$file" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: inputs.publish
+        with:
+          name: notarized-macos
+          path: release/
+          if-no-files-found: error
+
+  publish:
+    needs: macos
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: notarized-macos
+      - name: Publish verified preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.macos.outputs.version }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "FreeSynd $VERSION" *.zip SHA256SUMS --notes-file - <<'NOTES'
+          ## macOS 15+ · Apple Silicon
+          한국어 UI와 미션 브리핑, Syndicate Plus 지원, 건물 내부 표시와 저장 파일 호환성 개선을 포함합니다.
+
+          ZIP을 풀고 FreeSynd.app을 응용 프로그램 폴더로 옮기세요. **원작 게임 데이터는 별도로 필요합니다.**
+          첫 실행 시 원작 `DATA` 또는 Syndicate Plus 설치 폴더를 선택하세요. American Revolt는 `DATADISK` 폴더를 선택하세요(실험적 지원).
+
+          This preview includes Korean localization, Syndicate Plus support, improved interior rendering and save compatibility.
+          Unzip and move FreeSynd.app to Applications. **Original game files are required and are not included.**
+          Select your original `DATA` folder or Syndicate Plus installation on first launch. Select `DATADISK` for experimental American Revolt support.
+
+          GPL-2.0 · Developer ID signed and notarized by Apple. Source archives and SHA-256 checksum are available below.
+          NOTES
