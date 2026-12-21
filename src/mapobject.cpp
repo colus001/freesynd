@@ -853,24 +853,26 @@ Static *Static::loadInstance(uint8 * data, uint16 id, int m)
             s = new AnimWindow(id, m, curanim - 2);
             s->setTimeShowAnim(1000 + (rand() % 1000));
             s->setStateMasks(sttawnd_LightSwitching);
+            break;
 
             // NOTE : 0x22 should have existed but it doesn't appear anywhere
 
         case 0x23:
             // window with person's shadow non animated,
             // even though on 1 map person appears I will ignore it
-            s = new AnimWindow(id, m, 1959 + ((gamdata->orientation & 0x40) >> 5));
+            s = new AnimWindow(id, m, 1959 + ((gamdata->orientation & 0x40) >> 6));
             s->setStateMasks(sttawnd_ShowPed);
             s->setTimeShowAnim(15000 + (rand() % 5000));
             break;
         case 0x24:
             // window with person's shadow, hides, actually animation
             // is of ped standing, but I will ignore it
-            s = new AnimWindow(id, m, 1959 + 8 + ((gamdata->orientation & 0x40) >> 5));
+            // AnimWindow adds the state offset itself, with two orientations per state.
+            s = new AnimWindow(id, m, 1959 + ((gamdata->orientation & 0x40) >> 6));
             s->setStateMasks(sttawnd_PedDisappears);
             break;
         case 0x25:
-            s = new AnimWindow(id, m, curanim);
+            s = new AnimWindow(id, m, 1959 + ((gamdata->orientation & 0x40) >> 6));
 
             // NOTE : orientation, I assume, plays role of hidding object,
             // orientation 0x40, 0x80 are drawn (gamdata->desc always 7)
