@@ -1,0 +1,69 @@
+name: Windows and Linux packages
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-libpng
+            zip
+      - name: Build portable Windows ZIP
+        shell: msys2 {0}
+        run: bash .github/scripts/build-windows.sh
+      - name: Test extracted ZIP without MSYS2
+        shell: pwsh
+        run: |
+          Expand-Archive -Path (Get-Item release/*.zip).FullName -DestinationPath "$env:RUNNER_TEMP\verify"
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $exe = "$env:RUNNER_TEMP\verify\OpenSynd\opensynd.exe"
+          $help = & $exe --help
+          if ($LASTEXITCODE -ne 0 -or $help[0] -notlike "OpenSynd v*") { throw "ZIP startup failed: $LASTEXITCODE" }
+          $help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: release/*.zip
+          if-no-files-found: error
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev libpng-dev dpkg-dev
+      - name: Build, install and check Debian package
+        run: |
+          bash .github/scripts/build-linux.sh
+          sudo apt-get install --no-install-recommends -y ./release/*.deb
+          cd "$RUNNER_TEMP"
+          /usr/bin/opensynd --help | grep -F 'OpenSynd v'
+          test -r /usr/share/freesynd/data/ref/original_data.crc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.os }}
+          path: release/*.deb
+          if-no-files-found: error

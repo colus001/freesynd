@@ -28,6 +28,7 @@ set (SOURCES
 	ia/behaviour.cpp
 	default_ini.h
 	freesynd.cpp
+	installation.cpp
 	ipastim.cpp
 	gfx/dirtylist.cpp
 	gfx/fliplayer.cpp
@@ -86,8 +87,10 @@ set (SOURCES
 )
 
 if (APPLE)
-	set (SOURCES ${SOURCES} installation.mm launcher.mm)
-	set_source_files_properties(installation.mm launcher.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+	set (SOURCES ${SOURCES} launcher.mm)
+	set_source_files_properties(launcher.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+else()
+	list(APPEND SOURCES launcher.cpp)
 endif()
 
 set(HEADERS
@@ -203,6 +206,8 @@ set_target_properties(freesynd PROPERTIES OUTPUT_NAME "opensynd")
 if(WIN32)
     target_include_directories(freesynd PRIVATE ../icon)
     target_sources(freesynd PRIVATE ../icon/OpenSynd.rc)
+    target_compile_definitions(freesynd PRIVATE NOMINMAX)
+    target_link_libraries(freesynd ole32 shell32 uuid)
 endif()
 target_compile_definitions(freesynd PRIVATE FREESYND_RELEASE="${FREESYND_RELEASE}")
 
@@ -326,7 +331,7 @@ if (APPLE)
 		MACOSX_BUNDLE_ICON_FILE "OpenSynd.icns"
 		MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.colus001.OpenSynd"
 		MACOSX_BUNDLE_SHORT_VERSION_STRING "${FREESYND_VERSION}"
-		MACOSX_BUNDLE_BUNDLE_VERSION "${FREESYND_VERSION}b1"
+		MACOSX_BUNDLE_BUNDLE_VERSION "${FREESYND_VERSION}b2"
 		MACOSX_BUNDLE_LONG_VERSION_STRING "${FREESYND_RELEASE}"
 		MACOSX_BUNDLE_COPYRIGHT "© 2011 FreeSynd Team"
 	)
@@ -340,7 +345,22 @@ if (APPLE)
 		get_filename_component(dir "${relative}" DIRECTORY)
 		set_source_files_properties("${resource}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/${dir}")
 	endforeach()
-	set_source_files_properties(../icon/OpenSynd.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-	target_sources(freesynd PRIVATE ${game_data} ../icon/OpenSynd.icns)
+	target_sources(freesynd PRIVATE ${game_data})
+	set(icon_dir "${PROJECT_SOURCE_DIR}/icon/OpenSynd.icon")
+	execute_process(COMMAND xcodebuild -version OUTPUT_VARIABLE xcode_version ERROR_QUIET)
+	if(xcode_version MATCHES "Xcode ([0-9]+)" AND NOT xcode_version MATCHES "Xcode (1[0-9]|2[0-5])\\.")
+		set_property(TARGET freesynd APPEND PROPERTY LINK_DEPENDS
+			"${icon_dir}/icon.json" "${icon_dir}/Assets/Agent.png")
+		add_custom_command(TARGET freesynd POST_BUILD
+			COMMAND xcrun actool --compile "$<TARGET_BUNDLE_CONTENT_DIR:freesynd>/Resources"
+				--platform macosx --target-device mac --minimum-deployment-target 15.0
+				--app-icon OpenSynd --output-partial-info-plist "${CMAKE_CURRENT_BINARY_DIR}/icon.plist"
+				"${icon_dir}"
+			COMMAND plutil -replace CFBundleIconName -string OpenSynd "$<TARGET_BUNDLE_CONTENT_DIR:freesynd>/Info.plist"
+			VERBATIM)
+	else()
+		set_source_files_properties(../icon/OpenSynd.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+		target_sources(freesynd PRIVATE ../icon/OpenSynd.icns)
+	endif()
 endif()
 

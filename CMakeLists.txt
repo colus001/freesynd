@@ -1,11 +1,11 @@
 cmake_minimum_required (VERSION 3.18)
 project (OpenSynd)
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 17)
 if (APPLE)
     enable_language(OBJCXX)
 endif()
 set (FREESYND_VERSION "0.9.0")
-set (FREESYND_RELEASE "${FREESYND_VERSION}-preview.1")
+set (FREESYND_RELEASE "${FREESYND_VERSION}-preview.2")
 
 if (WIN32)
 	# Search the bundled libs directory when using MSVC.
