@@ -62,7 +62,7 @@ public:
     virtual ~FliPlayer();
 
     //! Play an entire animation without interruption
-    bool play(bool intro = false, Font *pIntroFont = NULL);
+    bool play(bool intro = false, Font *pIntroFont = NULL, int speed = 1);
     void loadFliData(uint8 *buf);
     bool decodeFrame();
     void copyCurrentFrameToScreen();

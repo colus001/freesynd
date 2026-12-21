@@ -433,25 +433,24 @@ void FliPlayer::copyCurrentFrameToScreen() {
                      0, false);
 }
 
-bool FliPlayer::play(bool intro, Font *pIntroFont) {
+bool FliPlayer::play(bool intro, Font *pIntroFont, int speed) {
     if (!fli_data_)
         return false;
 
     g_Screen.clear(0);
-    int cur_frame = 0;
     while (hasFrames()) {
         // Consumes events now so they won't be piled up after the animation
         pManager_->handleEvents();
 
         if (!decodeFrame())
             break;
+        // Menu backgrounds are the last frame of a delta-encoded animation.
+        if (!speed) continue;
         copyCurrentFrameToScreen();
-
-        cur_frame++;
-
         g_System.updateScreen();
-        g_System.delay(1000 / (intro ? 10 : 15));      //fps
+        g_System.delay(1000 / (intro ? 10 : 15) / speed);
     }
+    if (!speed) copyCurrentFrameToScreen();
 
     //clear the backscreen
     //bzero(Screen::pixels(), GAME_SCREEN_WIDTH * GAME_SCREEN_HEIGHT);

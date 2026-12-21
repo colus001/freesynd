@@ -2,7 +2,7 @@
 # Build from the committed tree only. No local game files or credentials in the ZIP.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-tag=${1:?Usage: ./scripts/release-macos.sh v0.9.0-preview.2}
+tag=${1:?Usage: ./scripts/release-macos.sh v0.9.0-preview.3}
 [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]] || exit 2
 [[ -z $(git status --porcelain) ]] || { echo "Commit changes first" >&2; exit 1; }
 repo=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner --jq .nameWithOwner)

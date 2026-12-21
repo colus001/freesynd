@@ -161,6 +161,8 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
                     tint:(unsigned)tint {
     LaunchButton *button = [[LaunchButton alloc] initWithFrame:frame];
     button.bordered = NO;
+    // drawRect already draws the focus outline at the full button height.
+    button.focusRingType = NSFocusRingTypeNone;
     button.title = title;
     button.accent = tint;
     button.tag = action;
@@ -262,7 +264,6 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
     }
     LaunchButton *browse = [self button:korean ? @"폴더 선택…" : @"Choose Folder…"
         action:Browse frame:NSMakeRect(40, 99, retry ? 315 : 490, 46) tint:0x2452d4];
-    browse.keyEquivalent = @"\r";
     panel.initialFirstResponder = browse;
     [panel makeFirstResponder:browse];
     if (retry)

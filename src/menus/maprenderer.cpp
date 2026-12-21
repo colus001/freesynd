@@ -26,6 +26,7 @@
  ************************************************************************/
 
 #include "menus/maprenderer.h"
+#include "appcontext.h"
 #include "mission.h"
 #include "agentmanager.h"
 #include "mapobject.h"
@@ -74,16 +75,20 @@ void MapRenderer::indexRoofs() {
                             continue;
                         int &id = roofIds_[roofIndex(nx, ny, nz)];
                         Tile *next = pMap_->getTileAt(nx, ny, nz);
-                        // Sloped eaves use stair graphics. Include the edge,
-                        // often one level below the ridge, without following
-                        // stairs into an adjacent building.
+                        // The four sloped eaves (0x3c..0x3f) are classified as
+                        // stairs, but connect corner caps to the main roof.
+                        // Follow them only inside the building's minimap footprint.
+                        const bool eave = !offset[2] && next->isStairs() &&
+                            next->id() >= 0x3c && next->id() <= 0x3f &&
+                            pMap_->getTileAt(nx, ny, 0)->type() == Tile::kRoof;
                         if (!offset[2]) {
-                            if (next->isStairs())
+                            if (!id && !eave && next->isStairs())
                                 id = root;
-                            if (nz > 1 && pMap_->getTileAt(nx, ny, nz - 1)->isStairs())
+                            if (nz > 1 && !roofIds_[roofIndex(nx, ny, nz - 1)] &&
+                                    pMap_->getTileAt(nx, ny, nz - 1)->isStairs())
                                 roofIds_[roofIndex(nx, ny, nz - 1)] = root;
                         }
-                        if (id || next->type() != Tile::kRoof)
+                        if (id || (!eave && next->type() != Tile::kRoof))
                             continue;
                         id = root;
                         pending.emplace_back(nx, ny, nz);
@@ -96,6 +101,7 @@ void MapRenderer::indexRoofs() {
 
 void MapRenderer::updateOccupiedRoofs() {
     std::fill(roofCutoff_.begin(), roofCutoff_.end(), pMap_->maxZ());
+    if (!g_Ctx.preferences.value[Preferences::Cutaway]) return;
     for (size_t slot = 0; slot < AgentManager::kMaxSlot; ++slot) {
         PedInstance *agent = pMission_->getSquad()->member(slot);
         if (!agent || !agent->isAlive() || agent->map() == -1)
@@ -109,6 +115,16 @@ void MapRenderer::updateOccupiedRoofs() {
                 roofCutoff_[id] = std::min(roofCutoff_[id], agent->tileZ());
         }
     }
+}
+
+bool MapRenderer::isCutaway(int x, int y, int z) const {
+    // Upper floors, window strips and ledges may all be ordinary ground
+    // tiles. Project each occupied roof down to the lowest occupied floor
+    // within its footprint, even across gaps or a separate lower roof.
+    int index = roofIndex(x, y, z);
+    for (int level = z; level < pMap_->maxZ(); ++level, ++index)
+        if (z > roofCutoff_[roofIds_[index]]) return true;
+    return false;
 }
 
 /**
@@ -168,14 +184,8 @@ void MapRenderer::render(const Point2D &viewport) {
                             if (coord_h - viewport.y < 0)
                                 dy = -(coord_h - viewport.y);
                             if (dx < TILE_WIDTH && dy < TILE_HEIGHT) {
-                                int roof = roofIds_[roofIndex(tile_x, tile_y, tile_z)];
-                                // Upper wall caps can obscure an agent beside the
-                                // facade even after the roof itself is translucent.
-                                if (!roof && tile_z + 1 < pMap_->maxZ()
-                                        && p_tile->type() == Tile::kWall)
-                                    roof = roofIds_[roofIndex(tile_x, tile_y, tile_z + 1)];
                                 p_tile->drawToScreen(screen_w - cmx, coord_h - viewport.y,
-                                                     tile_z > roofCutoff_[roof]);
+                                                     isCutaway(tile_x, tile_y, tile_z));
                             }
                         }
                     }

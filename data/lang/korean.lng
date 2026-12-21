@@ -29,13 +29,25 @@ MENU_MODS_BUT=개조
 MENU_EQUIP_BUT=장비
 
 MAIN_TITLE=메인 메뉴
-MAIN_CONF=기업 설정
+MAIN_CONF=환경 및 기업 설정
 MAIN_BEGIN=임무 시작
 MAIN_LOAD_SAVE=저장 및 불러오기
 MAIN_RESET=처음부터 시작
 MAIN_QUIT=게임 종료
 
 CONF_MAIN_MSG=변경할 항목을 선택하세요
+OPT_MUSIC=배경음악
+OPT_EFFECTS=게임 효과음
+OPT_UI=메뉴 효과음
+OPT_SPEED=메뉴 전환
+OPT_INTRO=인트로 재생
+OPT_ROOF=건물 투명화
+OPT_ON=켜기
+OPT_OFF=끄기
+OPT_FAILED=설정을 저장할 수 없습니다
+LOAD_WEIGHT=무게
+LOAD_HEAVY=속도 절반
+LOAD_MAX=과적 속도 64
 CONF_COL_LOGO_BUT=색상과 로고
 CONF_COL_LOGO_MSG=색상과 로고를 선택하세요
 CONF_COL_TITLE=색상

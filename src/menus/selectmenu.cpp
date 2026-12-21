@@ -208,6 +208,22 @@ void SelectMenu::drawAgent()
     menu_manager_->blitFromBackground(302, 232, 10, 2);
     menu_manager_->blitFromBackground(264, 256, 30, 2);
 
+    const int weight = selected->carriedWeight(), limit = selected->weightLimit();
+    const auto load = WeaponHolder::loadFor(weight, limit);
+    auto font = getMenuFont(FontManager::SIZE_1);
+    char label[80];
+    snprintf(label, sizeof label, "%s %d/%d", getMessage("LOAD_WEIGHT").c_str(), weight, limit);
+    g_Screen.drawRect(366, 266, 128, 40, fs_cmn::kColorBlack);
+    font->drawText(366, 267, label, true);
+    g_Screen.drawRect(366, 281, 124, 4, fs_cmn::kColorDarkGreen);
+    if (weight > 0)
+        g_Screen.drawRect(366, 281, weight >= limit ? 124 : 124 * weight / limit, 4,
+            load == WeaponHolder::Normal ? fs_cmn::kColorLightGreen :
+            load == WeaponHolder::Heavy ? fs_cmn::kColorYellow : fs_cmn::kColorLightRed);
+    if (load != WeaponHolder::Normal)
+        font->drawText(366, 289, getMessage(load == WeaponHolder::Heavy ?
+            "LOAD_HEAVY" : "LOAD_MAX").c_str(), true);
+
     // draw inventory
     screenPoint pos[8];
     WeaponInstance * draw_weapons[8];
@@ -293,51 +309,27 @@ void SelectMenu::drawSelectedWeaponInfos(int x, int y) {
     // Draw the selected weapon big icon
     menuSprites().drawSpriteXYZ(pSelectedWeap_->getBigIconId(), 502, 106, 0, false, true);
 
-    const int shifted_x = x + 52;
-    getMenuFont(FontManager::SIZE_1)->drawText(x, y, pSelectedWeap_->getName(), true);
-    y += 12;
-    sprintf(tmp, ":%d", pSelectedWeap_->cost());
-    getMenuFont(FontManager::SIZE_1)->drawText(x, y,
-        getMessage("SELECT_WPN_COST").c_str(), true);
-    getMenuFont(FontManager::SIZE_1)->drawText(shifted_x, y, tmp, true);
-    y += 12;
-
-    if (pSelectedWeap_->usesAmmo()) {
-        sprintf(tmp, ":%d", pSelectedWeap_->ammo());
-        getMenuFont(FontManager::SIZE_1)->drawText(x, y,
-            getMessage("SELECT_WPN_AMMO").c_str(), true);
-        getMenuFont(FontManager::SIZE_1)->drawText(shifted_x, y, tmp, true);
+    auto font = getMenuFont(FontManager::SIZE_1);
+    font->drawText(x, y, pSelectedWeap_->getName(), true);
+    auto stat = [&](const char *key, int value) {
         y += 12;
-    }
-
-    if (pSelectedWeap_->range() > 0) {
-        sprintf(tmp, ":%d", pSelectedWeap_->range());
-        getMenuFont(FontManager::SIZE_1)->drawText(x, y,
-            getMessage("SELECT_WPN_RANGE").c_str(), true);
-        getMenuFont(FontManager::SIZE_1)->drawText(shifted_x, y, tmp, true);
-        y += 12;
-    }
-
-    if (pSelectedWeap_->usesAmmo()) {
-        sprintf(tmp, ":%d", pSelectedWeap_->ammoCost());
-        getMenuFont(FontManager::SIZE_1)->drawText(x, y,
-            getMessage("SELECT_WPN_SHOT").c_str(), true);
-        getMenuFont(FontManager::SIZE_1)->drawText(shifted_x, y, tmp, true);
-        y += 12;
-    }
-
+        snprintf(tmp, sizeof tmp, "%d", value);
+        font->drawText(x, y, getMessage(key).c_str(), true);
+        font->drawText(x + 118 - font->textWidth(tmp, false), y, tmp, true);
+    };
+    stat("LOAD_WEIGHT", pSelectedWeap_->weight());
+    stat("SELECT_WPN_COST", pSelectedWeap_->cost());
+    if (pSelectedWeap_->usesAmmo()) stat("SELECT_WPN_AMMO", pSelectedWeap_->ammo());
+    if (pSelectedWeap_->range() > 0) stat("SELECT_WPN_RANGE", pSelectedWeap_->range());
+    // The sixth row shows the actual refill price when reloading is possible.
     if (selectedWInstId_ > 0 && g_gameCtrl.weaponManager().isAvailable(pSelectedWeap_)) {
         WeaponInstance *wi = g_gameCtrl.agents().squadMember(cur_agent_)->weapon(selectedWInstId_ - 1);
         if (wi->needsReloading()) {
-            int rldCost = pSelectedWeap_->calculateReloadingCost(wi->ammoRemaining());
-
-            sprintf(tmp, ":%d", rldCost);
-            getMenuFont(FontManager::SIZE_1)->drawText(x, y,
-                getMessage("SELECT_WPN_RELOAD").c_str(), true);
-            getMenuFont(FontManager::SIZE_1)->drawText(shifted_x, y, tmp, true);
-            y += 12;
+            stat("SELECT_WPN_RELOAD", pSelectedWeap_->calculateReloadingCost(wi->ammoRemaining()));
+            return;
         }
     }
+    if (pSelectedWeap_->usesAmmo()) stat("SELECT_WPN_SHOT", pSelectedWeap_->ammoCost());
 }
 
 void SelectMenu::drawSelectedModInfos(int x, int y)

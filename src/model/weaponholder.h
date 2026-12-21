@@ -48,6 +48,17 @@ public:
 
     uint8 numWeapons() { return weapons_.size(); }
 
+    int carriedWeight() const {
+        int total = 0;
+        for (auto *weapon : weapons_) total += weapon->getWeight();
+        return total;
+    }
+
+    enum Load { Normal, Heavy, Overloaded };
+    static Load loadFor(int weight, int limit) {
+        return weight >= 2 * limit ? Overloaded : weight > limit ? Heavy : Normal;
+    }
+
     WeaponInstance *weapon(uint8 n) {
         assert(n < weapons_.size());
         return weapons_[n];
