@@ -201,6 +201,14 @@ add_executable (freesynd ${SOURCES} ${HEADERS})
 
 target_link_libraries (freesynd ${FS_LIBS})
 
+if(APPLE)
+    set(smoke_sources ${SOURCES})
+    list(REMOVE_ITEM smoke_sources freesynd.cpp)
+    add_executable(campaign_smoke EXCLUDE_FROM_ALL ${smoke_sources} ../tests/campaign_smoke.cpp)
+    target_compile_options(campaign_smoke PRIVATE -UNDEBUG)
+    target_link_libraries(campaign_smoke ${FS_LIBS} "-framework Cocoa" "-framework CoreServices")
+endif()
+
 # Use -DBIN_DIR to override binary installation location
 if(NOT BIN_DIR)
     if(UNIX)
