@@ -10,7 +10,8 @@ extension() {
   curl -fsSL --retry 3 "https://codeload.github.com/libsdl-org/$project/tar.gz/refs/tags/release-$version" -o "$src.tar.gz"
   echo "$hash  $src.tar.gz" | sha256sum -c -
   mkdir -p "$src"
-  tar xzf "$src.tar.gz" --strip-components=1 -C "$src"
+  # Xcode framework symlinks aren't needed and cannot be created on this runner.
+  tar xzf "$src.tar.gz" --exclude='*/Xcode/*' --strip-components=1 -C "$src"
   cmake -S "$src" -B "$src/out" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_INSTALL_PREFIX="$prefix" -DBUILD_SHARED_LIBS=ON "$@"
   cmake --build "$src/out" --target install
@@ -26,6 +27,8 @@ cmake --build build/windows --target freesynd
 pkg=build/OpenSynd
 mkdir -p "$pkg/licenses"
 cp build/windows/src/opensynd.exe "$prefix"/bin/*.dll "$pkg/"
+# SDL2-compat loads SDL3 dynamically on recent MSYS2 installations.
+if [[ -f "$MINGW_PREFIX/bin/SDL3.dll" ]]; then cp "$MINGW_PREFIX/bin/SDL3.dll" "$pkg/"; fi
 cp -R data README INSTALL COPYING AUTHORS "$pkg/"
 for project in SDL_image SDL_mixer; do
   cp "build/$project/LICENSE.txt" "$pkg/licenses/$project.txt"
@@ -41,7 +44,7 @@ copy_deps() {
   done < <(objdump -p "$1" | awk '/DLL Name:/ {print $3}' | tr -d '\r')
 }
 for binary in "$pkg"/*.exe "$pkg"/*.dll; do copy_deps "$binary"; done
-for dir in "$MINGW_PREFIX"/share/licenses/{SDL2*,sdl2*,libpng,zlib,gcc*}; do
+for dir in "$MINGW_PREFIX"/share/licenses/{SDL*,sdl*,libpng,zlib,gcc*}; do
   if [[ -d "$dir" ]]; then cp -r "$dir" "$pkg/licenses/"; fi
 done
 version=$("$pkg/opensynd.exe" --help | tr -d '\r' | sed -n '1s/^OpenSynd v//p')
