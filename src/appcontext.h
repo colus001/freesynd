@@ -30,6 +30,15 @@
 
 #include "common.h"
 #include "utils/configfile.h"
+#include <array>
+
+struct Preferences {
+    enum Row { Music, Effects, Interface, Transition, Intro, Cutaway, Count };
+    std::array<int, Count> value = {50, 70, 20, 2, 0, 1};
+    void read(const ConfigFile &conf);
+    void write(ConfigFile &conf) const;
+    void adjust(int row, int direction);
+};
 
 /*!
  * This class stores application level parameters.
@@ -53,6 +62,7 @@ public:
     bool isFullScreen() { return fullscreen_; }
     void setFullScreen(bool isFull) { fullscreen_ = isFull; }
     int windowScale = 2;
+    Preferences preferences;
 
     bool isPlayIntro() { return playIntro_; }
     void setPlayIntro(bool doPlay) { playIntro_ = doPlay; }

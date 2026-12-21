@@ -28,6 +28,7 @@
 #define CONFMENU_H
 
 #include "menus/menu.h"
+#include "appcontext.h"
 /*!
  * Configuration Menu class.
  */
@@ -52,6 +53,9 @@ protected:
     void showCompanyNamePanel();
     void showMainPanel();
     void hideMainPanel();
+    Preferences pending_;
+    int decrease_[Preferences::Count], increase_[Preferences::Count], values_[Preferences::Count];
+    void refreshSettings();
 
     void redrawLogo() { addDirtyRect(28, 22, 150, 110); }
     void redrawPanel() { addDirtyRect(278, 20, 340 , 135); }

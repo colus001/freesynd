@@ -26,6 +26,7 @@ int launcherSmoke(const char *ini, const char *operation) {
             for (NSView *view in window.contentView.subviews) {
                 if (![view isKindOfClass:NSButton.class]) continue;
                 NSButton *button = (NSButton *)view;
+                assert(button.focusRingType == NSFocusRingTypeNone);
                 if (cancel ? button.tag != 10 : ![button.title isEqual:title]) continue;
                 if (cancel)
                     assert(([window.contentView viewWithTag:12] != nil) == (action == "retry"));

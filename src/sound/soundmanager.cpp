@@ -169,11 +169,20 @@ void SoundManager::stop(snd::InGameSample sample) {
 }
 
 void SoundManager::setVolume(int volume) {
-    Audio::setSoundVolume(volume);
+    effectsVolume_ = volume;
+    for (auto *sample : sounds_)
+        if (sample) sample->setVolume(volume);
+    if (menuVolume_ >= 0) setMenuVolume(menuVolume_);
+}
+
+void SoundManager::setMenuVolume(int volume) {
+    menuVolume_ = volume;
+    for (auto id : {snd::MENU_UP, snd::MENU_CHANGE, snd::MENU_AFTER_MISSION, snd::PRESS_BUTTON})
+        if (size_t(id) < sounds_.size() && sounds_[id]) sounds_[id]->setVolume(volume);
 }
 
 int SoundManager::getVolume() {
-    return Audio::getSoundVolume();
+    return effectsVolume_;
 }
 
 /*!
@@ -186,12 +195,12 @@ int SoundManager::getVolume() {
  */
 void SoundManager::toggleSound() {
     if (volumeBeforeMute_ == -1) {
-        volumeBeforeMute_ = Audio::getSoundVolume();
+        volumeBeforeMute_ = getVolume();
         LOG(Log::k_FLG_SND, "SoundManager", "toggleSound", ("Turning sound off : %d", volumeBeforeMute_))
-        Audio::setSoundVolume(0);
+        setVolume(0);
     } else {
         LOG(Log::k_FLG_SND, "SoundManager", "toggleSound", ("Turning sound on : %d", volumeBeforeMute_))
-        Audio::setSoundVolume(volumeBeforeMute_);
+        setVolume(volumeBeforeMute_);
         volumeBeforeMute_ = -1;
     }
 }

@@ -1,4 +1,4 @@
-OpenSynd 0.9.0-preview.2
+OpenSynd 0.9.0-preview.3
 ------------------------
 OpenSynd is a fork of FreeSynd, a free, cross-platform reimplementation
 of the engine for Bullfrog's "Syndicate". Original game data is required.
@@ -40,7 +40,7 @@ launch. See INSTALL for build instructions and configuration.
 Running under Linux
 --------------------
 On Ubuntu 24.04, install the amd64 (Intel/AMD) or arm64 package using
-sudo apt install ./OpenSynd-0.9.0-preview.2-linux-$(dpkg --print-architecture).deb
+sudo apt install ./OpenSynd-0.9.0-preview.3-linux-$(dpkg --print-architecture).deb
 Then launch OpenSynd from Games or type "opensynd".
 
 Running under Windows
@@ -59,6 +59,12 @@ and saves. Hold Option at launch to select a different installation.
 
 Configuration
 -------------
+Press F1 on the main menu to adjust music, game and menu sounds, menu
+transitions, intro playback and building transparency. Choose Accept to save.
+The equipment screen shows weapon weight and the selected agent's load.
+Exceeding the limit halves speed; at twice the limit, speed is set to 64
+before adrenaline and other modifiers. Arm and leg upgrades raise the limit.
+
 Edit the freesynd.ini file to configure the game. The location of the file
 and a description of the options can be found in the file INSTALL under the
 heading "Configuring OpenSynd".

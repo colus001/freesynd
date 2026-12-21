@@ -63,6 +63,8 @@ class App : public Singleton < App > {
 
     //! Initialize application
     bool initialize(const std::string& iniPath, bool interactive = false);
+    bool savePreferences(const Preferences &prefs);
+    void applyVolumes(const Preferences &prefs);
 
     void setCheatCode(const char *name);
 
@@ -123,9 +125,6 @@ public:
 private:
     //! Reads the configuration file
     bool readConfiguration();
-
-    //! Sets the intro flag to false in the config file
-    void updateIntroFlag();
 
     void cheatFunds() {
         g_Session.setMoney(100000000);

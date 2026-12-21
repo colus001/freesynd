@@ -30,6 +30,7 @@
 #include <assert.h>
 
 #include "confmenu.h"
+#include "app.h"
 #include "menus/menumanager.h"
 #include "menus/gamemenuid.h"
 #include "core/gamecontroller.h"
@@ -57,8 +58,15 @@ Menu(m, fs_game_menus::kMenuIdConf, fs_game_menus::kMenuIdMain, "mconfup.dat", "
     logoButId_ = addOption(325, 65, 240, 20, "#CONF_COL_LOGO_BUT", FontManager::SIZE_2, MENU_NO_MENU, true, false, Sprite::MSPR_BULLET_D, Sprite::MSPR_BULLET_L);
     compNameButId_ = addOption(325, 90, 240, 20, "#CONF_COM_NAME_BUT", FontManager::SIZE_2, MENU_NO_MENU, true, false, Sprite::MSPR_BULLET_D, Sprite::MSPR_BULLET_L);
     userNameButId_ = addOption(325, 115, 240, 20, "#CONF_YOUR_NAME_BUT", FontManager::SIZE_2, MENU_NO_MENU, true, false, Sprite::MSPR_BULLET_D, Sprite::MSPR_BULLET_L);
-    // Accept button
-    acceptButId_ = addOption(17, 347, 128, 25, "#MENU_ACC_BUT", FontManager::SIZE_2, fs_game_menus::kMenuIdMain);
+    const char *labels[] = {"#OPT_MUSIC", "#OPT_EFFECTS", "#OPT_UI", "#OPT_SPEED", "#OPT_INTRO", "#OPT_ROOF"};
+    for (int i = 0; i < Preferences::Count; ++i) {
+        int y = 168 + 27 * i;
+        addStatic(294, y + 3, labels[i], FontManager::SIZE_2, false);
+        decrease_[i] = addImageOption(464, y, Sprite::MSPR_LEFT_ARROW_D, Sprite::MSPR_LEFT_ARROW_L);
+        values_[i] = addStatic(494, y + 3, 80, "", FontManager::SIZE_2, true);
+        increase_[i] = addImageOption(574, y, Sprite::MSPR_RIGHT_ARROW_D, Sprite::MSPR_RIGHT_ARROW_L);
+    }
+    acceptButId_ = addOption(17, 347, 128, 25, "#MENU_ACC_BUT", FontManager::SIZE_2, MENU_NO_MENU);
     // Main menu button
     menuButId_ = addOption(500, 347,  128, 25, "#MENU_MAIN_BUT", FontManager::SIZE_2, fs_game_menus::kMenuIdMain);
 
@@ -139,8 +147,23 @@ void ConfMenu::handleRender(DirtyList &dirtyList) {
     }
 }
 
+void ConfMenu::refreshSettings() {
+    for (int i = 0; i < Preferences::Count; ++i) {
+        int v = pending_.value[i];
+        auto text = getStatic(values_[i]);
+        if (i <= Preferences::Interface) text->setTextFormated("%d%%", v);
+        else if (i == Preferences::Transition && v) text->setTextFormated("%dX", v);
+        else text->setText(v ? "#OPT_ON" : "#OPT_OFF");
+    }
+}
+
 void ConfMenu::handleShow() {
+    // Keep the controls legible against the animated artwork.
+    g_Screen.drawRect(280, 157, 334, 174, fs_cmn::kColorDarkGreen);
+    g_Screen.drawRect(282, 159, 330, 170, fs_cmn::kColorBlack);
     menu_manager_->saveBackground();
+    pending_ = g_Ctx.preferences;
+    refreshSettings();
 
     toAcceptLogo_ = g_Session.getLogo();
 
@@ -156,12 +179,22 @@ void ConfMenu::handleShow() {
 }
 
 void ConfMenu::handleLeave() {
+    g_App.applyVolumes(g_Ctx.preferences);
     showMainPanel();
 
     g_System.hideCursor();
 }
 
 void ConfMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
+    for (int i = 0; i < Preferences::Count; ++i) {
+        if (actionId != decrease_[i] && actionId != increase_[i]) continue;
+        if (currPanel_ != PNL_MAIN) return;
+        pending_.adjust(i, actionId == decrease_[i] ? -1 : 1);
+        refreshSettings();
+        if (i <= Preferences::Interface) g_App.applyVolumes(pending_);
+        if (i == Preferences::Interface) g_App.gameSounds().play(snd::MENU_CHANGE);
+        return;
+    }
     if (actionId == logoButId_) {
         showLogoPanel();
     } else if (actionId == userNameButId_) {
@@ -200,11 +233,16 @@ void ConfMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
     } else if (actionId == cancelButId_) {
         showMainPanel();
     } else if (actionId == acceptButId_) {
+        if (!g_App.savePreferences(pending_)) {
+            getStatic(panelMsgId_)->setText("#OPT_FAILED");
+            return;
+        }
         // Effectively change the user's informations
         g_gameCtrl.change_user_infos(getStatic(toAcceptCmpNameTxtId_)->getText().c_str(),
             getStatic(toAcceptUsrNameTxtId_)->getText().c_str(),
             toAcceptLogo_,
             g_Colours[toAcceptColourId_]);
+        menu_manager_->gotoMenu(fs_game_menus::kMenuIdMain);
     }
 }
 

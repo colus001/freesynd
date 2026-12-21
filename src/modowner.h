@@ -64,6 +64,11 @@ public:
         return slots_[n];
     }
 
+    int weightLimit() const {
+        auto capacity = [](Mod *mod) { return mod ? 5 << (mod->getVersion() + 1) : 5; };
+        return capacity(slots_[Mod::MOD_ARMS]) + capacity(slots_[Mod::MOD_LEGS]);
+    }
+
     /*!
      * Returns true if the owner is equiped with mod of the
      * given type and at least of given version.

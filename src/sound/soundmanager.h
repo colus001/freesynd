@@ -53,8 +53,9 @@ public:
     //! Stops the sound
     void stop(snd::InGameSample sample);
 
-    //! Sets the music volume to the given level
+    //! Set sample gain independently of the free channel chosen by SDL.
     void setVolume(int volume);
+    void setMenuVolume(int volume);
     //! Returns the current volume
     int getVolume();
     //! Mute / unmute the music
@@ -73,6 +74,8 @@ protected:
      * we can restore it after a unmute.
      */
     int volumeBeforeMute_;
+    int effectsVolume_ = 128;
+    int menuVolume_ = -1;
     bool disabled_;
 };
 

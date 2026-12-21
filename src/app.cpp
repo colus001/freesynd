@@ -50,6 +50,7 @@
 #include "gfx/spritemanager.h"
 #include "gfx/screen.h"
 #include "sound/audio.h"
+#include <filesystem>
 #include "utils/file.h"
 #include "utils/log.h"
 #include "utils/configfile.h"
@@ -171,7 +172,8 @@ bool App::readConfiguration() {
         string ourDataDir;
         context_->setFullScreen(conf.read("fullscreen", false));
         context_->windowScale = conf.read("window_scale", 2);
-        context_->setPlayIntro(conf.read("play_intro", true));
+        context_->preferences.read(conf);
+        context_->setPlayIntro(context_->preferences.value[Preferences::Intro]);
         context_->setTimeForClick(conf.read("time_for_click", 80));
         bool origDataDirFound = conf.readInto(origDataDir, "data_dir");
         bool ourDataDirFound = conf.readInto(ourDataDir, "freesynd_data_dir");
@@ -229,20 +231,31 @@ bool App::readConfiguration() {
     }
 }
 
-void App::updateIntroFlag() {
+void App::applyVolumes(const Preferences &prefs) {
+    auto volume = [&](int row) { return prefs.value[row] * Audio::getMaxVolume() / 100; };
+    music_.setVolume(volume(Preferences::Music));
+    intro_sounds_.setVolume(volume(Preferences::Effects));
+    game_sounds_.setVolume(volume(Preferences::Effects));
+    game_sounds_.setMenuVolume(volume(Preferences::Interface));
+}
+
+bool App::savePreferences(const Preferences &prefs) {
     try {
         ConfigFile conf(iniPath_);
-        conf.add("play_intro", false);
-
-        std::ofstream file(iniPath_.c_str(), std::ios::out | std::ios::trunc);
-        if (file) {
-            file << conf;
-            file.close();
-        } else {
-            LOG(Log::k_FLG_GFX, "App", "updateIntroFlag", ("Could not update configuration file!"))
-        }
+        prefs.write(conf);
+        auto dest = std::filesystem::u8path(iniPath_);
+        auto temp = dest;
+        temp += ".tmp";
+        std::ofstream file(temp);
+        file << conf;
+        file.close();
+        if (!file) return false;
+        std::filesystem::rename(temp, dest);
+        context_->preferences = prefs;
+        applyVolumes(prefs);
+        return true;
     } catch (...) {
-        LOG(Log::k_FLG_GFX, "App", "updateIntroFlag", ("Could not update configuration file!"))
+        return false;
     }
 }
 
@@ -303,6 +316,7 @@ bool App::initialize(const std::string& iniPath, bool interactive) {
 
     LOG(Log::k_FLG_INFO, "App", "initialize", ("Loading music..."))
     music_.loadMusic();
+    applyVolumes(context_->preferences);
 
     LOG(Log::k_FLG_INFO, "App", "initialize", ("Loading game data..."))
     g_gameCtrl.agents().loadAgents();
@@ -529,8 +543,6 @@ void App::run(int start_mission) {
     if (start_mission == -1) {
         if (context_->isPlayIntro()) {
             menus_.gotoMenu(fs_game_menus::kMenuIdFliIntro);
-            // Update intro flag so intro won't be played next time
-            updateIntroFlag();
         } else {
             // play title before going to main menu
             menus_.gotoMenu(fs_game_menus::kMenuIdFliTitle);

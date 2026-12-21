@@ -1404,29 +1404,15 @@ int PedInstance::getDefaultSpeed()
 {
     int speed_new = base_speed_;
 
-    int weight_max = 0;
     Mod *pMod = slots_[Mod::MOD_LEGS];
     if (pMod) {
-        weight_max += 5 << (pMod->getVersion() + 1);
         speed_new *= (pMod->getVersion() + 5);
         speed_new >>= 2;
-    } else
-        weight_max = 5;
-    pMod = slots_[Mod::MOD_ARMS];
-    if (pMod)
-        weight_max += 5 << (pMod->getVersion() + 1);
-    else
-        weight_max += 5;
-
-    int weight_inv = 0;
-    for (uint8 i = 0; i < weapons_.size(); ++i)
-        weight_inv += weapons_[i]->getWeight();
-
-    if (weight_inv > weight_max) {
-        if ((weight_inv / weight_max) > 1)
-            speed_new = 64;
-        else
-            speed_new /= 2;
+    }
+    switch (loadFor(carriedWeight(), weightLimit())) {
+        case Overloaded: speed_new = 64; break;
+        case Heavy: speed_new /= 2; break;
+        case Normal: break;
     }
 
     if (obj_group_def_ == PedInstance::og_dmAgent)

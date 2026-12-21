@@ -80,7 +80,7 @@ Install and Run OpenSynd
     * Linux Installation
     ------------------
       Ubuntu 24.04: in the download folder run
-        sudo apt install ./OpenSynd-0.9.0-preview.2-linux-$(dpkg --print-architecture).deb
+        sudo apt install ./OpenSynd-0.9.0-preview.3-linux-$(dpkg --print-architecture).deb
       Start opensynd from the Games menu or a terminal. Install zenity when
       building from source to enable the graphical folder picker.
 
@@ -171,7 +171,7 @@ Install and Run OpenSynd
 
     From a clean checkout matching origin/master, run:
 
-        ./scripts/release.sh v0.9.0-preview.2
+        ./scripts/release.sh v0.9.0-preview.3
 
     Use the tag matching FREESYND_RELEASE. The script signs and notarizes a
     Universal Mac build locally, combines it with the Windows and Linux
@@ -211,7 +211,11 @@ Run opensynd --help to see usage information.
       Drag the window edges or use Ctrl+Shift+1 through Ctrl+Shift+4
       (Command+1 through Command+4 on Mac). Presets fit the usable desktop. The 640x400 play area
       keeps its aspect ratio and unused space is filled with black.
-    * play_intro: (true/false) If true, the introduction will be played.
+    * play_intro: Play the introduction on each launch (default false).
+    * music_volume, effects_volume, ui_volume: Percentages from 0 to 100.
+      Defaults are 50, 70 and 20 respectively.
+    * menu_speed: 0 for instant, 1 for original speed, 2 (default) or 4.
+    * building_cutaway: Fade floors above your agents indoors (default true).
     * freesynd_data_dir: Path to the FreeSynd "data" directory. This parameter
     should have a sensible default. Only set this if you really need to.
     * data_dir: Original Syndicate DATA directory or Plus installation root. By default,
@@ -220,7 +224,8 @@ Run opensynd --help to see usage information.
     use SYNDICAT/DATA or DATADISK/DATA under the desired edition.
     * language: 0:english, 1:français, 2:italiano, 3:deutsch, 4:한국어
 
-  After launch, play_intro will be turned off automatically.
+  These sound and display options can also be changed with F1 from the
+main menu. Accept saves the changes. Returning without accepting cancels them.
 
 
 Saved Games

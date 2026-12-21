@@ -150,6 +150,8 @@ public:
     void init(Mission *pMission, SquadSelection *pSelection);
 
     void render(const Point2D &worldPos);
+    void updateOccupiedRoofs();
+    bool isCutaway(int x, int y, int z) const;
 
 private:
     /**
@@ -171,7 +173,6 @@ private:
     void addObjectToDraw(MapObject *pObject);
     void freeUnreleasedResources();
     void indexRoofs();
-    void updateOccupiedRoofs();
     int roofIndex(int x, int y, int z) const;
 
 private:

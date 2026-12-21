@@ -86,7 +86,7 @@ void SdlMixerSound::stop(int channel) const
  */
 bool SdlMixerSound::setVolume(int volume)
 {
-    if (Audio::isInitialized()) {
+    if (Audio::isInitialized() && sound_data_) {
         int ret = Mix_VolumeChunk(sound_data_, volume);
         if (ret < 0) {
             Audio::error("Sound", "setVolume", "Failed setting volume on Sound.");

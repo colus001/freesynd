@@ -5,6 +5,8 @@
 #include "core/missionbriefing.h"
 #include "menus/gamemenuid.h"
 #include "menus/briefmenu.h"
+#include "menus/maprenderer.h"
+#include "menus/confmenu.h"
 #include "mission.h"
 #include "model/shot.h"
 #include "model/squad.h"
@@ -17,6 +19,63 @@
 #include <set>
 
 #undef main
+class PreferencesTest : public ConfMenu {
+public:
+    using ConfMenu::ConfMenu;
+    void check(const char *ini) {
+        auto original = g_Ctx.preferences;
+        handleShow();
+        handleAction(decrease_[Preferences::Effects], nullptr, 0);
+        assert(g_App.gameSounds().getVolume() == 60 * 128 / 100);
+        handleLeave();
+        assert(g_App.gameSounds().getVolume() == 70 * 128 / 100);
+        handleShow();
+        for (int i = 0; i < Preferences::Count; ++i)
+            handleAction(decrease_[i], nullptr, 0);
+        handleAction(decrease_[Preferences::Transition], nullptr, 0);
+        handleAction(acceptButId_, nullptr, 0);
+        Preferences loaded;
+        loaded.read(ConfigFile(ini));
+        assert((loaded.value == std::array<int, 6>{40, 60, 10, 0, 1, 0}));
+        assert(loaded.value == g_Ctx.preferences.value);
+        assert(g_App.savePreferences(original));
+        handleLeave();
+    }
+};
+
+// This building has a disconnected roof rim, sloped corners, and a
+// second floor and windows that the map calls ordinary ground.
+static void checkCutaway(Mission *mission) {
+    MapRenderer renderer;
+    renderer.init(mission, nullptr);
+    auto a = mission->getSquad()->member(0);
+    auto b = mission->getSquad()->member(1);
+    auto first = a->position(), second = b->position();
+    a->setPosition(64, 53, 1, 128, 128);
+    b->setPosition(65, 53, 6);
+    renderer.updateOccupiedRoofs();
+    assert(!renderer.isCutaway(64, 53, 1));
+    assert(renderer.isCutaway(64, 53, 6));
+    assert(renderer.isCutaway(68, 54, 6));
+    assert(renderer.isCutaway(68, 54, 4));
+    assert(renderer.isCutaway(68, 56, 6));
+    assert(renderer.isCutaway(61, 51, 7));
+    assert(!renderer.isCutaway(69, 54, 4));
+    g_Ctx.preferences.value[Preferences::Cutaway] = 0;
+    renderer.updateOccupiedRoofs();
+    assert(!renderer.isCutaway(64, 53, 7));
+    g_Ctx.preferences.value[Preferences::Cutaway] = 1;
+    a->setPosition(69, 54, 1);
+    renderer.updateOccupiedRoofs();
+    assert(!renderer.isCutaway(64, 53, 6));
+    assert(renderer.isCutaway(64, 53, 7));
+    b->setPosition(69, 54, 1);
+    renderer.updateOccupiedRoofs();
+    assert(!renderer.isCutaway(64, 53, 7));
+    a->setPosition(first);
+    b->setPosition(second);
+}
+
 class BriefingLayoutTest : public BriefMenu {
 public:
     explicit BriefingLayoutTest(MenuManager *menus) : BriefMenu(menus) {}
@@ -157,6 +216,22 @@ int main(int argc, char **argv) {
         menus.renderMenu();
     };
     show(fs_game_menus::kMenuIdMain);
+    auto agent = g_gameCtrl.agents().squadMember(0);
+    assert(agent->carriedWeight() == 1 && agent->weightLimit() == 10);
+    assert(WeaponHolder::loadFor(10, 10) == WeaponHolder::Normal);
+    assert(WeaponHolder::loadFor(11, 10) == WeaponHolder::Heavy);
+    assert(WeaponHolder::loadFor(19, 10) == WeaponHolder::Heavy);
+    assert(WeaponHolder::loadFor(20, 10) == WeaponHolder::Overloaded);
+    ModOwner mods;
+    mods.addMod(g_gameCtrl.mods().getMod(Mod::MOD_ARMS, Mod::MOD_V2));
+    assert(mods.weightLimit() == 25);
+    PreferencesTest(&menus).check(argv[1]);
+    menus.setTransitionsEnabled(true);
+    g_Ctx.preferences.value[Preferences::Transition] = 0;
+    show(fs_game_menus::kMenuIdConf);
+    show(fs_game_menus::kMenuIdSelect);
+    g_Ctx.preferences.value[Preferences::Transition] = 2;
+    menus.setTransitionsEnabled(false);
     show(fs_game_menus::kMenuIdMap);
     for (int i = 0; i < 50; ++i) {
         int n = g_Session.getBlock(i).mis_id;
@@ -177,6 +252,7 @@ int main(int argc, char **argv) {
         show(fs_game_menus::kMenuIdLoading);
         menus.handleTick(2100);
         assert(g_Session.getMission());
+        if (!revolt && n == 18) checkCutaway(g_Session.getMission());
         if (n == (revolt ? 17 : 1)) checkSquadFire(g_Session.getMission());
         if (!revolt && n == 1) {
             assert(!brief->hasEnhancement(1, 'O'));

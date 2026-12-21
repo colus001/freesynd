@@ -24,6 +24,33 @@
  ************************************************************************/
 
 #include "appcontext.h"
+#include <algorithm>
+
+static const char *volumeKeys[] = {"music_volume", "effects_volume", "ui_volume"};
+
+void Preferences::read(const ConfigFile &conf) {
+    for (int i = Music; i <= Interface; ++i)
+        value[i] = std::clamp(conf.read(volumeKeys[i], value[i]), 0, 100);
+    int speed = conf.read("menu_speed", 2);
+    value[Transition] = (speed == 0 || speed == 1 || speed == 4) ? speed : 2;
+    value[Intro] = conf.read("play_intro", false);
+    value[Cutaway] = conf.read("building_cutaway", true);
+}
+
+void Preferences::write(ConfigFile &conf) const {
+    for (int i = Music; i <= Interface; ++i) conf.add(volumeKeys[i], value[i]);
+    conf.add("menu_speed", value[Transition]);
+    conf.add("play_intro", bool(value[Intro]));
+    conf.add("building_cutaway", bool(value[Cutaway]));
+}
+
+void Preferences::adjust(int row, int direction) {
+    int &v = value[row];
+    if (row <= Interface) v = std::clamp(v + direction * 10, 0, 100);
+    else if (row == Transition)
+        v = direction > 0 ? std::min(4, v ? v * 2 : 1) : v / 2;
+    else v = !v;
+}
 #include "utils/file.h"
 #include "utils/log.h"
 

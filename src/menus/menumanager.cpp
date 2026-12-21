@@ -257,7 +257,7 @@ void MenuManager::showMenu(Menu *pMenu) {
         int size;
         data = File::loadOriginalFile(pMenu->getShowAnimName(), size);
         fliPlayer.loadFliData(data);
-        fliPlayer.play();
+        fliPlayer.play(false, nullptr, g_Ctx.preferences.value[Preferences::Transition]);
         delete[] data;
 
     }
@@ -292,14 +292,16 @@ void MenuManager::leaveMenu(Menu *pMenu) {
     pMenu->leave();
 
     if (transitionsEnabled_ && pMenu->hasLeaveAnim()) {
+        pGameSounds_->play(snd::MENU_CHANGE);
+        int speed = g_Ctx.preferences.value[Preferences::Transition];
+        if (!speed) return;
         drop_events_ = true;
         FliPlayer fliPlayer(this);
         uint8 *data;
         int size;
         data = File::loadOriginalFile(pMenu->getLeaveAnimName(), size);
         fliPlayer.loadFliData(data);
-        pGameSounds_->play(snd::MENU_CHANGE);
-        fliPlayer.play();
+        fliPlayer.play(false, nullptr, speed);
         delete[] data;
         drop_events_ = false;
     }
