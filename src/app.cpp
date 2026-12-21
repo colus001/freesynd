@@ -38,8 +38,8 @@
 #include <fstream>
 #include <set>
 
-#ifdef __APPLE__
 #include "installation.h"
+#ifdef __APPLE__
 // Carbon includes an AIFF header which conflicts with fliplayer.h
 // So we will redefine ChunkHeader temporarily to work around that.
 #define ChunkHeader CarbonChunkHeader
@@ -229,32 +229,6 @@ bool App::readConfiguration() {
     }
 }
 
-bool App::testOriginalData() {
-    bool test_files = true;
-    ConfigFile conf(iniPath_);
-    conf.readInto(test_files, "test_data", true);
-    if (!test_files) {
-        return true;
-    }
-
-    if (!File::verifyOriginalData()) return false;
-
-    try {
-        conf.add("test_data", false);
-
-        std::ofstream file(iniPath_.c_str(), std::ios::out | std::ios::trunc);
-        if (file) {
-            file << conf;
-            file.close();
-        } else {
-            LOG(Log::k_FLG_GFX, "App", "testOriginalData", ("Could not update configuration file!"))
-        }
-    } catch (...) {
-        LOG(Log::k_FLG_GFX, "App", "testOriginalData", ("Could not update configuration file!"))
-    }
-    return true;
-}
-
 void App::updateIntroFlag() {
     try {
         ConfigFile conf(iniPath_);
@@ -287,17 +261,11 @@ bool App::initialize(const std::string& iniPath, bool interactive) {
     }
 
     LOG(Log::k_FLG_INFO, "App", "initialize", ("testing original Syndicate data..."))
-#ifdef __APPLE__
     // Explicit -i and the smoke tests use the exact requested campaign.
-    if (interactive ? !opensynd::startLauncher(iniPath) : !File::verifyOriginalData())
-        return false;
-#else
-    (void)interactive;
-    if (!testOriginalData()) {
+    if (interactive ? !opensynd::startLauncher(iniPath) : !File::verifyOriginalData()) {
         LOG(Log::k_FLG_GFX, "App", "initialize", ("failed to test original Syndicate data..."))
         return false;
     }
-#endif
 
     LOG(Log::k_FLG_INFO, "App", "initialize", ("initializing system..."))
     if (!system_->initialize(context_->isFullScreen(), context_->windowScale)) {

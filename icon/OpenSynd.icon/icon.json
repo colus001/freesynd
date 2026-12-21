@@ -1,0 +1,17 @@
+{
+  "fill": { "solid": "srgb:0.01569,0.02353,0.06275,1.00000" },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Agent.png",
+          "name": "Agent",
+          "glass": false
+        }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0 },
+      "specular": false
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}

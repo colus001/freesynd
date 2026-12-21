@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Build Apple Silicon bundle
+      - name: Build Universal bundle
         run: |
           test "$(uname -m)" = arm64
           bash .github/scripts/build-macos.sh
@@ -36,7 +36,7 @@ jobs:
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
           "$APP/Contents/MacOS/OpenSynd" --help | grep -Fx "OpenSynd v$version"
-          cmp icon/OpenSynd.icns "$APP/Contents/Resources/OpenSynd.icns"
+          test -s "$APP/Contents/Resources/Assets.car"
           diff -qr data "$APP/Contents/Resources/data"
       - name: Developer ID signing and Apple notarization
         if: inputs.publish
@@ -52,7 +52,7 @@ jobs:
         env:
           VERSION: ${{ steps.check.outputs.version }}
         run: |
-          file="OpenSynd-$VERSION-macOS-arm64.zip"
+          file="OpenSynd-$VERSION-macOS-universal.zip"
           mkdir release
           ditto -c -k --keepParent "$APP" "release/$file"
           ditto -x -k "release/$file" "$RUNNER_TEMP/check"

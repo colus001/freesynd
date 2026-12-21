@@ -23,10 +23,11 @@ for lib in [
     shutil.copy2(lib, frameworks / lib.name)
 
 for binary in [contents / "MacOS/OpenSynd", *frameworks.glob("*.dylib")]:
-    if output("lipo", "-archs", binary).strip() != "arm64":
+    if set(output("lipo", "-archs", binary).split()) != {"arm64", "x86_64"}:
         sys.exit(f"Unexpected architecture: {binary}")
-    if not re.search(r"minos 15\.0(?:\.0)?\s", output("vtool", "-show-build", binary)):
-        sys.exit(f"Expected a macOS 15.0 deployment target: {binary}")
+    for arch in ("arm64", "x86_64"):
+        if not re.search(r"minos 15\.0(?:\.0)?\s", output("vtool", "-arch", arch, "-show-build", binary)):
+            sys.exit(f"Expected a macOS 15.0 deployment target: {binary} ({arch})")
     binary.chmod(0o755)
     args = []
     if binary.parent == frameworks:

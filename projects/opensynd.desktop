@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=OpenSynd
+Exec=opensynd
+Icon=opensynd
+Terminal=false
+Categories=Game;StrategyGame;
