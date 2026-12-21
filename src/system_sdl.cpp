@@ -87,7 +87,7 @@ bool SystemSDL::initialize(bool fullscreen, int scale) {
         fprintf(stderr, "SDL2: %s\n", SDL_GetError());
         return false;
     }
-    window_ = SDL_CreateWindow("FreeSynd", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+    window_ = SDL_CreateWindow("OpenSynd", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
         GAME_SCREEN_WIDTH, GAME_SCREEN_HEIGHT,
         SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_HIDDEN);
     if (!window_) {

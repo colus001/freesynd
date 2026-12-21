@@ -1,12 +1,13 @@
-FreeSynd 0.9.0-preview.1
+OpenSynd 0.9.0-preview.1
 ------------------------
-FreeSynd is a free, cross-platform reimplementation of engine for the classic
-Bullfrog game "Syndicate". For more information see:
+OpenSynd is a fork of FreeSynd, a free, cross-platform reimplementation
+of the engine for Bullfrog's "Syndicate". Original game data is required.
+Upstream project:
     http://freesynd.sourceforge.net/
 
 License information
 -------------------
-FreeSynd is released under the GNU General Public License, version 2.
+OpenSynd is released under the GNU General Public License, version 2.
 See the file "COPYING" for information on this license.
 
 Thanks to Tomasz Lis for some preliminary work on the level files. His code is
@@ -36,21 +37,26 @@ See the file "INSTALL" for information on how to install the game.
 
 Running under Linux
 --------------------
-After installing the game, type "freesynd".
+After installing the game, type "opensynd".
 
 Running under Windows
 ---------------------
-Just double click freesynd.exe and enjoy.
+Double-click opensynd.exe.
 
-Running under Mac OS X
-----------------------
-Just double click the FreeSynd application.
+Running on macOS
+----------------
+Download the Apple Silicon ZIP from https://github.com/colus001/freesynd/releases
+and move OpenSynd.app to Applications. The original game is sold separately.
+Drop your Syndicate DATA folder or Syndicate Plus installation on the setup
+window. If both campaigns are available, choose one at startup (1 or 2).
+American Revolt support is experimental. OpenSynd reuses FreeSynd settings
+and saves. Hold Option at launch to select a different installation.
 
 Configuration
 -------------
 Edit the freesynd.ini file to configure the game. The location of the file
 and a description of the options can be found in the file INSTALL under the
-heading "Configuring FreeSynd".
+heading "Configuring OpenSynd".
  
 Commands
 --------
@@ -104,6 +110,4 @@ major type
 
 Contact
 -------
-If you find a bug or would like to help the development of FreeSynd, please 
-stop by the sourceforge project bug tracker, drop us an email or visit the
-forums.
+OpenSynd development: https://github.com/colus001/freesynd

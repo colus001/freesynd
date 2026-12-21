@@ -62,7 +62,7 @@ class App : public Singleton < App > {
     virtual ~App();
 
     //! Initialize application
-    bool initialize(const std::string& iniPath);
+    bool initialize(const std::string& iniPath, bool interactive = false);
 
     void setCheatCode(const char *name);
 
@@ -125,7 +125,7 @@ private:
     bool readConfiguration();
 
     //! Tests Syndicate original data for existence and correctness
-    bool testOriginalData(bool force = false);
+    bool testOriginalData();
 
     //! Sets the intro flag to false in the config file
     void updateIntroFlag();

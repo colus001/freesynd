@@ -22,7 +22,7 @@ for lib in [
 ]:
     shutil.copy2(lib, frameworks / lib.name)
 
-for binary in [contents / "MacOS/FreeSynd", *frameworks.glob("*.dylib")]:
+for binary in [contents / "MacOS/OpenSynd", *frameworks.glob("*.dylib")]:
     binary.chmod(0o755)
     args = []
     if binary.parent == frameworks:

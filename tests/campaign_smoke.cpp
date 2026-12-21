@@ -117,7 +117,11 @@ static void checkSquadFire(Mission *mission) {
     std::cout << "Passed 4-agent pistol fire in 8 directions" << std::endl;
 }
 
+int launcherSmoke(const char *ini, const char *operation);
+
 int main(int argc, char **argv) {
+    if (argc >= 3 && std::string(argv[2]).find("launcher-") == 0)
+        return launcherSmoke(argv[1], argv[2] + 9);
     assert(argc == 3);
     App app(false);
     assert(app.initialize(argv[1]));

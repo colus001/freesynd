@@ -39,6 +39,7 @@
 #include <set>
 
 #ifdef __APPLE__
+#include "installation.h"
 // Carbon includes an AIFF header which conflicts with fliplayer.h
 // So we will redefine ChunkHeader temporarily to work around that.
 #define ChunkHeader CarbonChunkHeader
@@ -82,12 +83,10 @@ App::~App() {
 }
 
 static void addMissingSlash(string& str) {
-    if (str[str.length() - 1] != '/') str.push_back('/');
+    if (!str.empty() && str.back() != '/') str.push_back('/');
 }
 
 #ifdef __APPLE__
-std::string chooseDataFolder(bool korean, bool retry);
-
 static bool getResourcePath(string& resourcePath) {
     // let's check to see if we're inside an application bundle first.
     CFBundleRef main = CFBundleGetMainBundle();
@@ -177,7 +176,7 @@ bool App::readConfiguration() {
         bool origDataDirFound = conf.readInto(origDataDir, "data_dir");
         bool ourDataDirFound = conf.readInto(ourDataDir, "freesynd_data_dir");
 
-        if (ourDataDirFound == false) {
+        if (!ourDataDirFound || ourDataDir.empty()) {
 #ifdef _WIN32
             ourDataDir = exeFolder() + "\\data";
 #elif defined(__APPLE__)
@@ -196,7 +195,7 @@ bool App::readConfiguration() {
         addMissingSlash(ourDataDir);
         File::setOurDataPath(ourDataDir);
 
-        if (origDataDirFound == false) {
+        if (!origDataDirFound || origDataDir.empty()) {
             origDataDir = ourDataDir;
         }
         addMissingSlash(origDataDir);
@@ -230,18 +229,11 @@ bool App::readConfiguration() {
     }
 }
 
-bool App::testOriginalData(bool force) {
+bool App::testOriginalData() {
     bool test_files = true;
     ConfigFile conf(iniPath_);
     conf.readInto(test_files, "test_data", true);
-    if (!test_files && !force) {
-#ifdef __APPLE__
-        // A previously verified DATA directory may have moved. Reopen the
-        // chooser in that case, without repeating the CRC pass on every run.
-        FILE *probe = File::openOriginalFile("mspr-0.tab");
-        if (!probe) return false;
-        fclose(probe);
-#endif
+    if (!test_files) {
         return true;
     }
 
@@ -249,9 +241,6 @@ bool App::testOriginalData(bool force) {
 
     try {
         conf.add("test_data", false);
-#ifdef __APPLE__
-        conf.add("data_dir", File::originalDataFullPath("", false));
-#endif
 
         std::ofstream file(iniPath_.c_str(), std::ios::out | std::ios::trunc);
         if (file) {
@@ -288,7 +277,7 @@ void App::updateIntroFlag() {
  * \param iniPath The path to the config file.
  * \return True if initialization is ok.
  */
-bool App::initialize(const std::string& iniPath) {
+bool App::initialize(const std::string& iniPath, bool interactive) {
     iniPath_ = iniPath;
 
     LOG(Log::k_FLG_INFO, "App", "initialize", ("reading configuration..."))
@@ -299,18 +288,11 @@ bool App::initialize(const std::string& iniPath) {
 
     LOG(Log::k_FLG_INFO, "App", "initialize", ("testing original Syndicate data..."))
 #ifdef __APPLE__
-    bool retry = false;
-    while (!testOriginalData(retry)) {
-        if (!std::ifstream(File::dataFullPath("ref/original_data.crc").c_str()))
-            return false;
-        std::string path = chooseDataFolder(context_->currLanguage() == AppContext::KOREAN, retry);
-        if (path.empty())
-            return false;
-        addMissingSlash(path);
-        File::setDataPath(path);
-        retry = true;
-    }
+    // Explicit -i and the smoke tests use the exact requested campaign.
+    if (interactive ? !opensynd::startLauncher(iniPath) : !File::verifyOriginalData())
+        return false;
 #else
+    (void)interactive;
     if (!testOriginalData()) {
         LOG(Log::k_FLG_GFX, "App", "initialize", ("failed to test original Syndicate data..."))
         return false;
@@ -321,6 +303,9 @@ bool App::initialize(const std::string& iniPath) {
     if (!system_->initialize(context_->isFullScreen(), context_->windowScale)) {
         return false;
     }
+#ifdef __APPLE__
+    if (interactive) opensynd::installGameMenu();
+#endif
 
     LOG(Log::k_FLG_INFO, "App", "initialize", ("initializing menus..."))
     if (!menus_.initialize(context_->isPlayIntro())) {

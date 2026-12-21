@@ -28,7 +28,7 @@ cmake -S . -B build/dist -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_PREFIX_PATH="$prefix;$(brew --prefix)" \
   -DPNG_PNG_INCLUDE_DIR="$(brew --prefix libpng)/include"
 cmake --build build/dist --target freesynd
-app=build/dist/src/FreeSynd.app
+app=build/dist/src/OpenSynd.app
 licenses="$app/Contents/Resources/Licenses"
 mkdir -p "$licenses"
 cp COPYING "$prefix"/SDL_*.txt "$licenses/"
