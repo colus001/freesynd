@@ -32,9 +32,12 @@ for binary in [contents / "MacOS/OpenSynd", *frameworks.glob("*.dylib")]:
     args = []
     if binary.parent == frameworks:
         args.extend(["-id", "@rpath/" + binary.name])
-    for path in re.findall(r"cmd LC_RPATH\s+cmdsize \d+\s+path (.*?) \(offset", output("otool", "-l", binary)):
+    # otool prints a section per architecture; install_name_tool edits both at once.
+    for path in sorted(set(re.findall(r"cmd LC_RPATH\s+cmdsize \d+\s+path (.*?) \(offset", output("otool", "-l", binary)))):
         args.extend(["-delete_rpath", path])
-    for line in output("otool", "-L", binary).splitlines()[1:]:
+    for line in sorted(set(output("otool", "-L", binary).splitlines())):
+        if not line.startswith("\t"):
+            continue
         old = line.strip().split(" (")[0]
         name = Path(old).name
         if name == binary.name or old.startswith(("/System/", "/usr/lib/")):
