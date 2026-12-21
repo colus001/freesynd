@@ -18,7 +18,7 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
     env:
-      APP: build/dist/src/FreeSynd.app
+      APP: build/dist/src/OpenSynd.app
       HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +37,8 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
-          "$APP/Contents/MacOS/FreeSynd" --help | grep -Fx "FreeSynd v$version"
+          "$APP/Contents/MacOS/OpenSynd" --help | grep -Fx "OpenSynd v$version"
+          cmp icon/OpenSynd.icns "$APP/Contents/Resources/OpenSynd.icns"
           diff -qr data "$APP/Contents/Resources/data"
       - name: Developer ID signing and Apple notarization
         if: inputs.publish
@@ -53,11 +54,11 @@ jobs:
         env:
           VERSION: ${{ steps.check.outputs.version }}
         run: |
-          file="FreeSynd-$VERSION-macOS-arm64.zip"
+          file="OpenSynd-$VERSION-macOS-arm64.zip"
           mkdir release
           ditto -c -k --keepParent "$APP" "release/$file"
           ditto -x -k "release/$file" "$RUNNER_TEMP/check"
-          spctl --assess --type execute --verbose "$RUNNER_TEMP/check/FreeSynd.app"
+          spctl --assess --type execute --verbose "$RUNNER_TEMP/check/OpenSynd.app"
           cd release
           shasum -a 256 "$file" > SHA256SUMS
       - uses: actions/upload-artifact@v4
@@ -84,16 +85,22 @@ jobs:
         run: |
           sha256sum -c SHA256SUMS
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "FreeSynd $VERSION" *.zip SHA256SUMS --notes-file - <<'NOTES'
+            --prerelease --title "OpenSynd $VERSION" *.zip SHA256SUMS --notes-file - <<'NOTES'
+          <img src="https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/icon/OpenSynd.png" width="112" alt="OpenSynd">
+
           ## macOS 15+ · Apple Silicon
-          한국어 UI와 미션 브리핑, Syndicate Plus 지원, 건물 내부 표시와 저장 파일 호환성 개선을 포함합니다.
+          OpenSynd는 FreeSynd를 기반으로 만든 오픈소스 엔진입니다. 한국어 UI와 미션 브리핑, 건물 내부 표시와 저장 파일 호환성 개선을 포함합니다.
 
-          ZIP을 풀고 FreeSynd.app을 응용 프로그램 폴더로 옮기세요. **원작 게임 데이터는 별도로 필요합니다.**
-          첫 실행 시 원작 `DATA` 또는 Syndicate Plus 설치 폴더를 선택하세요. American Revolt는 `DATADISK` 폴더를 선택하세요(실험적 지원).
+          ZIP을 풀고 OpenSynd.app을 응용 프로그램 폴더로 옮기세요. **원작 게임 데이터는 별도로 필요합니다.**
+          첫 실행 시 원작 `DATA` 또는 Syndicate Plus 설치 폴더를 창에 끌어 놓으세요. 본편과 확장팩이 모두 있으면 시작할 때 캠페인을 고를 수 있습니다. American Revolt 지원은 실험 단계입니다.
 
-          This preview includes Korean localization, Syndicate Plus support, improved interior rendering and save compatibility.
-          Unzip and move FreeSynd.app to Applications. **Original game files are required and are not included.**
-          Select your original `DATA` folder or Syndicate Plus installation on first launch. Select `DATADISK` for experimental American Revolt support.
+          이전 세이브는 그대로 사용할 수 있습니다. 폴더가 이동되면 새 위치를 선택하세요. Option 키를 누른 채 실행해도 설치 화면을 열 수 있습니다.
+
+          OpenSynd is a fork of FreeSynd. This preview adds Korean localization, improved interior rendering and save compatibility.
+          Unzip and move OpenSynd.app to Applications. **Original game files are required and are not included.**
+          Drop the original `DATA` folder or the Syndicate Plus installation onto the setup window. When both campaigns are detected, choose Syndicate or American Revolt (experimental) at launch.
+
+          Existing saves are preserved. If your game folder moves, choose its new location. Hold Option when opening the app to return to setup.
 
           GPL-2.0 · Developer ID signed and notarized by Apple. Source archives and SHA-256 checksum are available below.
           NOTES

@@ -122,9 +122,9 @@ void operator delete(void *p) {
 #endif
 
 void print_usage() {
-    printf("usage: freesynd [options...]\n");
+    printf("usage: opensynd [options...]\n");
     printf("    -h, --help            display this help and exit.\n");
-    printf("    -i, --ini <path>      specify the location of the FreeSynd config file.\n");
+    printf("    -i, --ini <path>      specify the location of the OpenSynd config file.\n");
     printf("    --nosound             disable all sound.\n");
 
 #ifdef _WIN32
@@ -145,9 +145,9 @@ void print_usage() {
 int main(int argc, char *argv[]) {
 
 #ifdef FREESYND_RELEASE
-    printf("FreeSynd v%s\n", FREESYND_RELEASE);
+    printf("OpenSynd v%s\n", FREESYND_RELEASE);
 #else
-    printf("FreeSynd\n");
+    printf("OpenSynd\n");
 #endif
 
 #ifdef CHEAP_LEAK_DETECTION
@@ -196,7 +196,7 @@ int main(int argc, char *argv[]) {
 #endif
         if (0 == strcmp("-h", argv[i]) || 0 == strcmp("--help", argv[i])) {
             print_usage();
-            return 1;
+            return 0;
         }
         if (0 == strcmp("-i", argv[i]) || 0 == strcmp("--ini", argv[i])) {
             i++;
@@ -212,7 +212,8 @@ int main(int argc, char *argv[]) {
     Log::initialize(Log::k_FLG_ALL, "game.log");
 #endif
 
-    if (iniPath.size() == 0) {
+    const bool interactive = iniPath.empty();
+    if (interactive) {
         iniPath.assign(App::defaultIniFolder());
         iniPath.append("/freesynd.ini");
 #ifdef _WIN32
@@ -235,7 +236,7 @@ int main(int argc, char *argv[]) {
     LOG(Log::k_FLG_INFO, "Main", "main", ("----- Initializing application..."))
     std::unique_ptr<App> app(new App(disable_sound));
 
-    if (app->initialize(iniPath)) {
+    if (app->initialize(iniPath, interactive)) {
         // setting the cheat codes
         if (cheatCodeIndex != -1) {
             std::string cheats = argv[cheatCodeIndex];

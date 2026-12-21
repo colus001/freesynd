@@ -86,7 +86,8 @@ set (SOURCES
 )
 
 if (APPLE)
-	set (SOURCES ${SOURCES} datafolder.mm)
+	set (SOURCES ${SOURCES} installation.mm launcher.mm)
+	set_source_files_properties(installation.mm launcher.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
 endif()
 
 set(HEADERS
@@ -198,6 +199,11 @@ source_group(Editor REGULAR_EXPRESSION editor/*)
 source_group(IA REGULAR_EXPRESSION ia/*)
 
 add_executable (freesynd ${SOURCES} ${HEADERS})
+set_target_properties(freesynd PROPERTIES OUTPUT_NAME "opensynd")
+if(WIN32)
+    target_include_directories(freesynd PRIVATE ../icon)
+    target_sources(freesynd PRIVATE ../icon/OpenSynd.rc)
+endif()
 target_compile_definitions(freesynd PRIVATE FREESYND_RELEASE="${FREESYND_RELEASE}")
 
 target_link_libraries (freesynd ${FS_LIBS})
@@ -205,7 +211,7 @@ target_link_libraries (freesynd ${FS_LIBS})
 if(APPLE)
     set(smoke_sources ${SOURCES})
     list(REMOVE_ITEM smoke_sources freesynd.cpp)
-    add_executable(campaign_smoke EXCLUDE_FROM_ALL ${smoke_sources} ../tests/campaign_smoke.cpp)
+    add_executable(campaign_smoke EXCLUDE_FROM_ALL ${smoke_sources} ../tests/campaign_smoke.cpp ../tests/launcher_smoke.mm)
     target_compile_options(campaign_smoke PRIVATE -UNDEBUG)
     target_link_libraries(campaign_smoke ${FS_LIBS} "-framework Cocoa" "-framework CoreServices")
 endif()
@@ -314,11 +320,11 @@ if (APPLE)
 	# Override certain properties to make the freesynd
 	# executable into an application bundle for OS X.
 	set_target_properties (freesynd PROPERTIES
-		OUTPUT_NAME "FreeSynd"
+		OUTPUT_NAME "OpenSynd"
 		MACOSX_BUNDLE true
-		MACOSX_BUNDLE_BUNDLE_NAME "FreeSynd"
-		MACOSX_BUNDLE_ICON_FILE "sword.icns"
-		MACOSX_BUNDLE_GUI_IDENTIFIER "com.freesynd.FreeSynd"
+		MACOSX_BUNDLE_BUNDLE_NAME "OpenSynd"
+		MACOSX_BUNDLE_ICON_FILE "OpenSynd.icns"
+		MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.colus001.OpenSynd"
 		MACOSX_BUNDLE_SHORT_VERSION_STRING "${FREESYND_VERSION}"
 		MACOSX_BUNDLE_BUNDLE_VERSION "${FREESYND_VERSION}b1"
 		MACOSX_BUNDLE_LONG_VERSION_STRING "${FREESYND_RELEASE}"
@@ -334,7 +340,7 @@ if (APPLE)
 		get_filename_component(dir "${relative}" DIRECTORY)
 		set_source_files_properties("${resource}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources/${dir}")
 	endforeach()
-	set_source_files_properties(../icon/sword.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
-	target_sources(freesynd PRIVATE ${game_data} ../icon/sword.icns)
+	set_source_files_properties(../icon/OpenSynd.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+	target_sources(freesynd PRIVATE ${game_data} ../icon/OpenSynd.icns)
 endif()
 

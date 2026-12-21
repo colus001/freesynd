@@ -6,20 +6,27 @@ Original Game Data Files
 ========================
   Due to licence restrictions, we don't distribute the original game data
 files. You should have a copy of Syndicate or buy it. In order to run
-FreeSynd, either copy all files from the original Syndicate "DATA" directory
-into the FreeSynd "data" directory, or edit the FreeSynd configuration to
-indicate where the original game's "DATA" directory is (see "Configuring FreeSynd" below). 
-At first run Freesynd will test files located in your Syndicate "DATA" directory
+OpenSynd, select the original Syndicate "DATA" directory on macOS or set
+data_dir in freesynd.ini (see "Configuring OpenSynd" below).
+At first run OpenSynd will test files located in your Syndicate "DATA" directory
 to verify that required files are present and are correct.
 
-  For Syndicate Plus, select the installation folder containing SYND.EXE or
-point data_dir directly at SYNDICAT/DATA. The top-level DATA folder belongs
-to the launcher. For the alternate Sound Blaster 16 data, select SB16.
-For American Revolt, select DATADISK or SB16/DATADISK. Set test_data = true
-when switching installations to verify the new files. Syndicate Wars is unsupported.
+  On macOS, drop your installed game folder on the setup window or click
+Choose Folder. For Plus, select the folder containing SYNDICAT and DATADISK.
+OpenSynd checks each campaign independently and prefers valid Sound Blaster
+16 data if available. With both campaigns installed, press 1 for Syndicate
+or 2 for American Revolt. The last choice is focused on the next launch.
+With just one valid campaign, the game opens directly unless errors need
+your attention. Syndicate Wars is unsupported.
+
+  If an installation moves, reconnect the drive and click Retry or select
+the new location. Hold Option during startup to reopen setup. The OpenSynd
+menu lets you check game files, show the current save folder in Finder or
+choose a different installation for the next launch. Cancelling setup
+leaves the previous configuration intact.
 
   American Revolt single-player support is experimental. Keep SYNDICAT beside
-DATADISK so FreeSynd can display the base pistol and access card. Without
+DATADISK so OpenSynd can display the base pistol and access card. Without
 these files the expansion artwork appears in those slots. Korean briefings
 and purchasable intelligence are available for all 21 expansion missions.
 Revolt saves use save-revolt/; base campaign saves stay in save/. Multiplayer
@@ -66,8 +73,8 @@ Install and Run Freesynd
            This directory will be called FS_ROOT in the following text.
 	2/ Install original game data files (see chapter "Original Game Data).
 	3/ Optionnaly edit FS_ROOT/bin/freesynd.ini to indicate where to find original 
-	   game data files (see chapter "Configuring FreeSynd")
-	4/ Run FS_ROOT/bin/freesynd.exe.
+	   game data files (see chapter "Configuring OpenSynd")
+	4/ Run FS_ROOT/bin/opensynd.exe.
 
     * Mac Installation
     ------------------
@@ -96,7 +103,7 @@ Install and Run Freesynd
     Click "Finish".
     Click "Generate" to generate Visual Studio project files.
     Run Visual Studio.
-    Select "File | Open Solution" and pick "freesynd.sln" in the build folder.
+    Select "File | Open Solution" and pick "OpenSynd.sln" in the build folder.
     From "Build | Configuration Manager...", choose the configuration you want.
     Select "Build | Clean Solution".
     Select "Build | Build Solution".
@@ -115,12 +122,12 @@ Install and Run Freesynd
 	You can set the CMAKE_BUILD_TYPE variable to "release" or "debug" to enable one of the configuration
 	  - by default,	it's set to "debug".
     Click "Generate" to generate Code::Blocks project files.
-	Open CodeBlocks IDE, select "File | Open..." and select "FreeSynd.cbp" in the build folder.
+	Open CodeBlocks IDE, select "File | Open..." and select "OpenSynd.cbp" in the build folder.
 	Select "Build | Build"
-	The freesynd binary will be in the "src" folder.
+	The opensynd binary will be in the "src" folder.
 	
 	To run the application, you need to copy all dll files that are in FS_ROOT/bin
-	to the directory where the feesynd.exe file has been generated.
+	to the directory where the opensynd.exe file has been generated.
 
     * Linux
     -------
@@ -130,7 +137,7 @@ Install and Run Freesynd
       Run cmake to create Makefiles in release mode :
         ./configure --release
       
-      Build the application. The freesynd binary will be in
+      Build the application. The opensynd binary will be in
       the "src" folder :
         make
 	
@@ -138,10 +145,10 @@ Install and Run Freesynd
 	sudo make install
 
       Run the application
-	freesynd
+	opensynd
 
       Optionnaly edit freesynd.ini to indicate where to find original 
-	   game data files (see chapter "Configuring FreeSynd")
+	   game data files (see chapter "Configuring OpenSynd")
 
     * Mac
     -----
@@ -150,20 +157,21 @@ Install and Run Freesynd
     From the main source folder, run:
         cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
         cmake --build build --parallel
-        open build/src/FreeSynd.app
+        open build/src/OpenSynd.app
     Select the original DATA folder or the Plus installation when prompted. The local build
     uses the installed libraries. Keep them installed while running it.
 
 
-Configuring FreeSynd
+Configuring OpenSynd
 ====================
-  FreeSynd reads the file freesynd.ini to get its running configuration.
+  OpenSynd keeps the FreeSynd configuration and save paths for compatibility.
+  It reads the file freesynd.ini to get its running configuration.
 You can edit the file with any text editor to customize your installation.
-When you run FreeSynd, a default ini file will be created for you if it does
+When you run OpenSynd, a default ini file will be created for you if it does
 not already exist.
 
   The location of freesynd.ini is different on each platform.
-  * Windows: the folder containing freesynd.exe
+  * Windows: the folder containing opensynd.exe
   * Linux: $HOME/.freesynd/
   * Mac: $HOME/Library/Application Support/FreeSynd/
 
@@ -171,11 +179,13 @@ not already exist.
 be created at $HOME/.freesynd for your convenience.)
 
   The default location of freesynd.ini can be overridden on the command line.
-Run freesynd --help to see usage information.
+Run opensynd --help to see usage information.
 
   Here is a description of each of the config file parameters:
-    * test_data: (true/false) If true, the game will look for Original Syndicate
-    Data and test it
+    * test_data: (true/false) Request a data check on other platforms.
+    macOS checks the game data on every launch.
+    * game_root: Installation folder saved by the macOS launcher.
+    * last_campaign: Last selection on macOS (base or revolt).
     * fullscreen: (true/false) If true, the game will run in fullscreen mode.
       Toggle with Alt+Enter or Control+Command+F on Mac.
     * window_scale: Initial scale from 1 to 4 (default 2, 1280x800).
@@ -186,7 +196,9 @@ Run freesynd --help to see usage information.
     * freesynd_data_dir: Path to the FreeSynd "data" directory. This parameter
     should have a sensible default. Only set this if you really need to.
     * data_dir: Original Syndicate DATA directory or Plus installation root. By default,
-    this will be the same as freesynd_data_dir.
+    this will be the same as freesynd_data_dir. On macOS, an explicit
+    --ini path bypasses the launcher and uses data_dir directly. For Plus,
+    use SYNDICAT/DATA or DATADISK/DATA under the desired edition.
     * language: 0:english, 1:français, 2:italiano, 3:deutsch, 4:한국어
 
   After launch, play_intro will be turned off automatically.
@@ -196,7 +208,7 @@ Saved Games
 ===========
   Saved games are located in a different place on each platform.  
 
-  * Windows: the folder containing freesynd.exe, + "save"
+  * Windows: the folder containing opensynd.exe, + "save"
   * Linux: $HOME/.freesynd/save/
   * Mac: $HOME/Library/Application Support/FreeSynd/save/
 

@@ -32,6 +32,7 @@
 #include <fstream>
 #include <sstream>
 #include <algorithm>
+#include <cerrno>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -58,14 +59,14 @@ bool File::revolt_ = false;
  * \param filename The relative path to one of the original data files.
  * \param uppercase If true, the resulting string will uppercased.
  */
-std::string File::originalDataFullPath(const std::string& filename, bool uppercase) {
+static std::string dataName(const std::string& filename, bool uppercase, bool expansion) {
     std::string second_part = filename;
 
     std::string::iterator it;
     for (it = second_part.begin(); it != second_part.end(); it++) {
         *it = tolower(static_cast<unsigned char>(*it));
     }
-    if (revolt_) {
+    if (expansion) {
         if (second_part == "hspr-0.tab" || second_part == "hspr-0.dat" ||
             second_part == "mspr-0.tab" || second_part == "mspr-0.dat")
             second_part.insert(6, "-d");
@@ -76,7 +77,11 @@ std::string File::originalDataFullPath(const std::string& filename, bool upperca
         for (char &c : second_part) c = toupper(static_cast<unsigned char>(c));
     }
 
-    return dataPath_ + second_part;
+    return second_part;
+}
+
+std::string File::originalDataFullPath(const std::string& filename, bool uppercase) {
+    return dataPath_ + dataName(filename, uppercase, revolt_);
 }
 
 /*!
@@ -160,15 +165,23 @@ void File::setDataPath(const std::string& path) {
 }
 
 bool File::verifyOriginalData() {
-    std::ifstream manifest(dataFullPath("ref/original_data.crc"));
-    if (!manifest) {
-        fprintf(stderr, "Missing FreeSynd checksum list.\n");
+    const auto result = inspectData(dataPath_, revolt_);
+    if (result.issue != DataIssue::None) {
+        fprintf(stderr, "Could not verify game data: %s\n", result.filename.c_str());
         return false;
     }
+    printf("Verified 382 files: %s\n", result.edition.c_str());
+    return true;
+}
+
+File::Verification File::inspectData(const std::string& directory, bool expansion) {
+    const Verification invalidManifest{DataIssue::Manifest, "ref/original_data.crc", ""};
+    std::ifstream manifest(dataFullPath("ref/original_data.crc"));
+    if (!manifest) return invalidManifest;
     CCRC32 crc;
     crc.Initialize();
     const char *editions[] = {"Syndicate", "Plus", "Plus SB16", "American Revolt", "American Revolt SB16"};
-    unsigned candidates = revolt_ ? 0x18 : 0x07;
+    unsigned candidates = expansion ? 0x18 : 0x07;
     unsigned count = 0;
     std::string line;
     while (std::getline(manifest, line)) {
@@ -176,7 +189,7 @@ bool File::verifyOriginalData() {
         std::string name;
         if (!(row >> name) || name[0] == '#' || name[0] == ';') continue;
         unsigned expected[5];
-        if (!(row >> std::hex >> expected[0])) return false;
+        if (!(row >> std::hex >> expected[0])) return invalidManifest;
         for (int i = 1; i < 5; ++i) {
             expected[i] = expected[i-1];
             row >> std::ws;
@@ -185,28 +198,34 @@ bool File::verifyOriginalData() {
                 break;
             }
             if (row.peek() == '-') row.get();
-            else if (!(row >> expected[i])) return false;
+            else if (!(row >> expected[i])) return invalidManifest;
         }
 
-        int size;
-        uint8 *data = loadOriginalFileToMem(name, size);
-        if (!data) return false;
-        const unsigned actual = crc.FullCRC(data, size);
-        delete[] data;
+        const auto filename = dataName(name, false, expansion);
+        std::ifstream input(directory + filename, std::ios::binary);
+        if (!input && errno == ENOENT)
+            input.open(directory + dataName(name, true, expansion), std::ios::binary);
+        if (!input)
+            return {errno == ENOENT ? DataIssue::Missing : DataIssue::Access, filename, ""};
+        unsigned actual = 0xffffffffu;
+        unsigned char buffer[32768];
+        do {
+            input.read(reinterpret_cast<char*>(buffer), sizeof buffer);
+            crc.PartialCRC(&actual, buffer, input.gcount());
+        } while (input);
+        if (input.bad()) return {DataIssue::Access, filename, ""};
+        actual ^= 0xffffffffu;
         // Require a consistent edition across the entire installation.
         for (int i = 0; i < 5; ++i) {
             if (actual != expected[i]) candidates &= ~(1u << i);
         }
-        if (!candidates) {
-            fprintf(stderr, "Incompatible or mixed Syndicate data: %s\n", name.c_str());
-            return false;
-        }
+        if (!candidates) return {DataIssue::Incompatible, filename, ""};
         ++count;
     }
-    if (manifest.bad() || count != 382) return false;
+    if (manifest.bad() || count != 382) return invalidManifest;
     for (int i = 0; i < 5; ++i)
-        if (candidates & (1u << i)) printf("Verified %u files: %s\n", count, editions[i]);
-    return true;
+        if (candidates & (1u << i)) return {DataIssue::None, "", editions[i]};
+    return invalidManifest;
 }
 
 void File::setOurDataPath(const std::string& path) {

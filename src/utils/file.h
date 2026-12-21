@@ -39,6 +39,14 @@ public:
     //! Sets the path to the original data files.*/
     static void setDataPath(const std::string& path);
     static bool verifyOriginalData();
+    enum class DataIssue { None, Manifest, Missing, Access, Incompatible };
+    struct Verification {
+        DataIssue issue;
+        std::string filename;
+        std::string edition;
+    };
+    // Check a candidate without changing the running game's active data path.
+    static Verification inspectData(const std::string& directory, bool expansion);
     static bool isRevolt() { return revolt_; }
     //! Sets the path to our data files.*/
     static void setOurDataPath(const std::string& path);
