@@ -144,7 +144,11 @@ void print_usage() {
 
 int main(int argc, char *argv[]) {
 
-    printf("Freesynd v0.8 (may 2016)\n");
+#ifdef FREESYND_RELEASE
+    printf("FreeSynd v%s\n", FREESYND_RELEASE);
+#else
+    printf("FreeSynd\n");
+#endif
 
 #ifdef CHEAP_LEAK_DETECTION
     initLeakDetection();

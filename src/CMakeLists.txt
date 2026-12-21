@@ -198,6 +198,7 @@ source_group(Editor REGULAR_EXPRESSION editor/*)
 source_group(IA REGULAR_EXPRESSION ia/*)
 
 add_executable (freesynd ${SOURCES} ${HEADERS})
+target_compile_definitions(freesynd PRIVATE FREESYND_RELEASE="${FREESYND_RELEASE}")
 
 target_link_libraries (freesynd ${FS_LIBS})
 
@@ -319,6 +320,8 @@ if (APPLE)
 		MACOSX_BUNDLE_ICON_FILE "sword.icns"
 		MACOSX_BUNDLE_GUI_IDENTIFIER "com.freesynd.FreeSynd"
 		MACOSX_BUNDLE_SHORT_VERSION_STRING "${FREESYND_VERSION}"
+		MACOSX_BUNDLE_BUNDLE_VERSION "${FREESYND_VERSION}b1"
+		MACOSX_BUNDLE_LONG_VERSION_STRING "${FREESYND_RELEASE}"
 		MACOSX_BUNDLE_COPYRIGHT "© 2011 FreeSynd Team"
 	)
 	target_link_libraries(freesynd "-framework Cocoa" "-framework CoreServices")
