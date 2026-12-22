@@ -35,6 +35,9 @@ enum KeyFunc {
     KFC_ESCAPE = 1,
     KFC_BACKSPACE = 2,
     KFC_RETURN = 4,
+    KFC_TAB = 5,
+    KFC_ZOOM_IN = 6,
+    KFC_ZOOM_OUT = 7,
 
     // Arrows + Home/End pad
     KFC_UP = 11,
@@ -77,6 +80,7 @@ enum KeyMod {
 const int KMD_CTRL = KMD_LCTRL | KMD_RCTRL;
 const int KMD_SHIFT = KMD_LSHIFT | KMD_RSHIFT;
 const int KMD_ALT = KMD_LALT | KMD_RALT;
+const int KMD_GUI = 0x0c00;
 
 /*! 
  * Virtual key represents the physical key on a keyboard.
@@ -103,11 +107,14 @@ typedef struct Key {
     KeyFunc keyFunc;
     KeyVirtual keyVirt;        /**< Virtual key : KVT_UNKNOWN if not set. */
     uint16 unicode;            /**< Unicode for printable characters. */
+    bool repeat;
 } Key;
 
 // A list of macros to ease unicode comparisons (case insensitive)
 #define isLetterA(codePoint) codePoint == 0x0061 || codePoint == 0x0041
-#define isLetterD(codePoint) codePoint == 0x0064 || codePoint == 0x0044 || codePoint == 0x0004
+constexpr bool isLetterD(int codePoint) {
+    return codePoint == 'd' || codePoint == 'D' || codePoint == 0x0004;
+}
 #define isLetterG(codePoint) codePoint == 0x0067 || codePoint == 0x0047
 #define isLetterH(codePoint) codePoint == 0x0068 || codePoint == 0x0048
 #define isLetterQ(codePoint) codePoint == 0x0071 || codePoint == 0x0051

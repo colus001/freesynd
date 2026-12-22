@@ -54,6 +54,14 @@ protected:
     void showMainPanel();
     void hideMainPanel();
     Preferences pending_;
+    int page_ = 0, binding_ = -1;
+    bool capturesShortcut() const override { return binding_ >= 0; }
+    int pages_[7], classic_, modern_, labels_[Preferences::Count];
+    int extraLabel_, extraLeft_, extraValue_, extraRight_;
+    Controls::Setting extraSetting() const {
+        if (page_ == 4) return Controls::Routing;
+        return page_ == 2 ? Controls::Widescreen : Controls::EnemyArrows;
+    }
     int decrease_[Preferences::Count], increase_[Preferences::Count], values_[Preferences::Count];
     void refreshSettings();
 

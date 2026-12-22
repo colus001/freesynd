@@ -43,20 +43,21 @@ class GameplayMenu : public Menu, GameEventListener {
 public:
     GameplayMenu(MenuManager *m);
     //! Update the menu state
-    void handleTick(int elapsed);
-    void handleShow();
-    void handleRender(DirtyList &dirtyList);
-    void handleLeave();
+    void handleTick(int elapsed) override;
+    void handleShow() override;
+    void handleRender(DirtyList &dirtyList) override;
+    void handleLeave() override;
+    void handleFocusLost() override;
 
     //! Handles game events
-    void handleGameEvent(GameEvent evt);
+    void handleGameEvent(GameEvent evt) override;
 
 protected:
-    bool handleUnknownKey(Key key, const int modKeys);
+    bool handleUnknownKey(Key key, const int modKeys) override;
 
-    void handleMouseMotion(int x, int y, int state, const int modKeys);
-    bool handleMouseDown(int x, int y, int button, const int modKeys);
-    void handleMouseUp(int x, int y, int button, const int modKeys);
+    void handleMouseMotion(int x, int y, int state, const int modKeys) override;
+    bool handleMouseDown(int x, int y, int button, const int modKeys) override;
+    void handleMouseUp(int x, int y, int button, const int modKeys) override;
     //! Handles the user's click on weapon selector
     void handleClickOnWeaponSelector(int x, int y, int button, const int modKeys);
     //! sets IPA level for defined agent, selector
@@ -75,6 +76,68 @@ protected:
     bool scrollOnY();
     //void improveScroll(int &newScrollX, int &newScrollY);
     void initWorldCoords();
+    void simulate(int elapsed);
+    bool pan(int elapsed);
+    void setOrigin(int x, int y);
+    Point2D projected(const TilePoint &pos) const;
+    void centerSelection();
+    void number(int digit, bool additive, bool portrait);
+    bool controlKey(Key key, int mods);
+    void drawControls();
+    void drawIndicators();
+    struct PanicState {
+        bool active = false, equip = false;
+        int adrenaline = 0, perception = 0, intelligence = 0;
+        PedInstance *target = nullptr;
+        int aimMs = 0;
+        bool scanDue = false;
+        bool holstered = false;
+    };
+    std::vector<PanicState> panic_;
+    size_t panicCursor_ = 0;
+    unsigned mapButtons_ = 0;
+    struct MapClick { int x, y, button, mods; };
+    MapClick pendingClick_{};
+    enum class ClickKind { Order, Invalid };
+    bool scatterAt(Point2D point, bool append);
+    void issueMove(const TilePoint &destination, bool append, bool scatter = false);
+    Point2D clickPoint_;
+    ClickKind clickKind_ = ClickKind::Order;
+    int clickMs_ = 0;
+    void markClick(Point2D point, ClickKind kind);
+    void drawClickMarker();
+    void drawMapSymbol(Point2D point, ClickKind kind);
+    Point2D routePoint(TilePoint pt) const;
+    void dispatchMapClick();
+    void togglePanic();
+    void endPanic(int slot);
+    void holsterPanicWeapons();
+    void updatePanic(int elapsed);
+    void finishSelection(int x, int y, bool additive);
+    enum Panel { Closed, Pause, Help, Abort, SelfDestruct, Options, Retry, QuitGame };
+    Panel backPanel_ = Closed;
+    void openPanel(Panel panel);
+    void panelAction(int row);
+    int panelRowAt(int x, int y) const;
+    int hoverRow_ = -1;
+    void routeFeedback(int blockedAgents);
+    int routeNoticeMs_ = 0, blockedAgents_ = 0;
+    Panel panel_ = Closed;
+    bool tactical_ = false;
+    int speed_ = 2, remainder_ = 0;
+    int lastNumber_ = -1;
+    uint32_t lastTap_ = 0;
+    double fractionX_ = 0, fractionY_ = 0;
+    enum Drag { None, PanMap, MiniMapDrag, SelectBox };
+    Drag drag_ = None;
+    int dragX_ = 0, dragY_ = 0;
+    bool markers_ = false;
+    int zoom_ = 0; // -1 overview, 0 original, 1 close-up
+    std::vector<uint8> zoomBuffer_;
+    void mapPixel(int &x, int &y) const;
+    int zoomLeft() const;
+    int panelOffset() const;
+    std::vector<PedInstance *> singleBurst_;
     //! Selects/deselects an agent
     void selectAgent(size_t agentNo, bool addToGroup);
     //! Selects/deselects all agents

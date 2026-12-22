@@ -29,6 +29,7 @@
 #define SELECTMENU_H
 
 #include "menus/menu.h"
+#include <vector>
 
 class ListBox;
 class WeaponInstance;
@@ -41,18 +42,19 @@ class Mod;
 class SelectMenu : public Menu {
 public:
     SelectMenu(MenuManager *m);
-    ~SelectMenu();
+    ~SelectMenu() override;
 
-    void handleTick(int elapsed);
-    void handleShow();
-    void handleRender(DirtyList &dirtyList);
-    void handleLeave();
-    void handleAction(const int actionId, void *ctx, const int modKeys);
+    void handleTick(int elapsed) override;
+    void handleShow() override;
+    void handleRender(DirtyList &dirtyList) override;
+    void handleLeave() override;
+    void handleAction(const int actionId, void *ctx, const int modKeys) override;
 
 protected:
-    void handleMouseMotion(int x, int y, int state, const int modKeys);
-    void handleMouseUp(int x, int y, int button, const int modKeys);
-    bool handleMouseDown(int x, int y, int button, const int modKeys);
+    bool handleUnknownKey(Key key, int mods) override;
+    void handleMouseMotion(int x, int y, int state, const int modKeys) override;
+    void handleMouseUp(int x, int y, int button, const int modKeys) override;
+    bool handleMouseDown(int x, int y, int button, const int modKeys) override;
     void handleClickOnAgentSelector(const int agent_no, int button);
 
     void updateClock();
@@ -71,6 +73,13 @@ protected:
     void showModWeaponPanel();
     void showItemList();
     void updateSelectedWeapon();
+    struct Refill {
+        std::vector<WeaponInstance *> items;
+        int cost = 0;
+    };
+    Refill refillQuote() const;
+    void refillSelection();
+    void drawRefill();
 
 protected:
     enum ETab {

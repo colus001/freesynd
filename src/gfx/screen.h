@@ -38,6 +38,13 @@ public:
     static const int kScreenHeight;
     /*! Width of the left control panel*/
     static const int kScreenPanelWidth;
+    static constexpr int kMaxFrameWidth = 1440;
+    // Menus and movies retain the original gameScreenWidth() layout.
+    int frameWidth() const { return width_; }
+    int frameHeight() const { return height_; }
+    void beginOverview();
+    void finishOverview();
+    void setFrameWidth(int width);
 
     explicit Screen(int width, int height);
     ~Screen();

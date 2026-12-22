@@ -58,14 +58,25 @@ Menu(m, fs_game_menus::kMenuIdConf, fs_game_menus::kMenuIdMain, "mconfup.dat", "
     logoButId_ = addOption(325, 65, 240, 20, "#CONF_COL_LOGO_BUT", FontManager::SIZE_2, MENU_NO_MENU, true, false, Sprite::MSPR_BULLET_D, Sprite::MSPR_BULLET_L);
     compNameButId_ = addOption(325, 90, 240, 20, "#CONF_COM_NAME_BUT", FontManager::SIZE_2, MENU_NO_MENU, true, false, Sprite::MSPR_BULLET_D, Sprite::MSPR_BULLET_L);
     userNameButId_ = addOption(325, 115, 240, 20, "#CONF_YOUR_NAME_BUT", FontManager::SIZE_2, MENU_NO_MENU, true, false, Sprite::MSPR_BULLET_D, Sprite::MSPR_BULLET_L);
-    const char *labels[] = {"#OPT_MUSIC", "#OPT_EFFECTS", "#OPT_UI", "#OPT_SPEED", "#OPT_INTRO", "#OPT_ROOF"};
+    const bool ko = g_Ctx.currLanguage() == AppContext::KOREAN;
+    const char *tabs[] = {"GENERAL", "GAMEPLAY", "CAMERA", "ASSISTS", "EXTRAS", "COMBAT KEYS", "DISPLAY"};
+    const char *tabsKo[] = {"일반", "게임 조작", "화면 이동", "편의 기능", "추가 설정", "전투 단축키", "화면 설정"};
+    for (int i = 0; i < 7; ++i)
+        pages_[i] = addOption(40, 161 + i * 19, 207, 19, ko ? tabsKo[i] : tabs[i],
+                              FontManager::SIZE_2, MENU_NO_MENU, true, false);
+    classic_ = addOption(27, 298, 104, 26, ko ? "원작 조작" : "CLASSIC", FontManager::SIZE_2, MENU_NO_MENU);
+    modern_ = addOption(140, 298, 120, 26, ko ? "현대식 조작" : "MODERN", FontManager::SIZE_2, MENU_NO_MENU);
     for (int i = 0; i < Preferences::Count; ++i) {
-        int y = 168 + 27 * i;
-        addStatic(294, y + 3, labels[i], FontManager::SIZE_2, false);
+        int y = 162 + 24 * i;
+        labels_[i] = addStatic(294, y + 3, "", FontManager::SIZE_2, false);
         decrease_[i] = addImageOption(464, y, Sprite::MSPR_LEFT_ARROW_D, Sprite::MSPR_LEFT_ARROW_L);
         values_[i] = addStatic(494, y + 3, 80, "", FontManager::SIZE_2, true);
         increase_[i] = addImageOption(574, y, Sprite::MSPR_RIGHT_ARROW_D, Sprite::MSPR_RIGHT_ARROW_L);
     }
+    extraLabel_ = addStatic(294, 309, "", FontManager::SIZE_2, false);
+    extraLeft_ = addImageOption(464, 306, Sprite::MSPR_LEFT_ARROW_D, Sprite::MSPR_LEFT_ARROW_L);
+    extraValue_ = addStatic(494, 309, 80, "", FontManager::SIZE_2, true);
+    extraRight_ = addImageOption(574, 306, Sprite::MSPR_RIGHT_ARROW_D, Sprite::MSPR_RIGHT_ARROW_L);
     acceptButId_ = addOption(17, 347, 128, 25, "#MENU_ACC_BUT", FontManager::SIZE_2, MENU_NO_MENU);
     // Main menu button
     menuButId_ = addOption(500, 347,  128, 25, "#MENU_MAIN_BUT", FontManager::SIZE_2, fs_game_menus::kMenuIdMain);
@@ -129,6 +140,17 @@ void ConfMenu::createPanels() {
 }
 
 void ConfMenu::handleRender(DirtyList &dirtyList) {
+    for (int i = 0; i < 7; ++i)
+        g_Screen.drawRect(28, 164 + i * 19, 5, 14, i == page_ ? fs_cmn::kColorLightGreen : fs_cmn::kColorDarkGreen);
+    if (page_ == 6)
+        getMenuFont(FontManager::SIZE_1)->drawText(294, 279,
+            g_Ctx.currLanguage() == AppContext::KOREAN ? "화면 모드는 다음 실행부터 적용됩니다" :
+            "SCREEN MODE APPLIES ON NEXT LAUNCH", true);
+    Controls modern;
+    modern.preset(true);
+    const auto &opts = pending_.controls.options;
+    g_Screen.drawRect(28, 325, 103, 2, opts == Controls{}.options ? fs_cmn::kColorLightGreen : fs_cmn::kColorDarkGreen);
+    g_Screen.drawRect(141, 325, 118, 2, opts == modern.options ? fs_cmn::kColorLightGreen : fs_cmn::kColorDarkGreen);
     // Draw the current logo
     g_Screen.drawLogo(28, 22, toAcceptLogo_, g_Colours[toAcceptColourId_]);
 
@@ -148,17 +170,85 @@ void ConfMenu::handleRender(DirtyList &dirtyList) {
 }
 
 void ConfMenu::refreshSettings() {
+    const bool ko = g_Ctx.currLanguage() == AppContext::KOREAN;
+    const bool showExtra = page_ >= 2 && page_ <= 5;
+    getStatic(extraLabel_)->setVisible(showExtra);
+    getStatic(extraLabel_)->setText(page_ == 5 ? (ko ? "비상 전투" : "PANIC MODE") :
+                                    page_ == 4 ? (ko ? "요원 길찾기 개선" : "AGENT ROUTING") :
+                                    page_ == 2 ? (ko ? "와이드스크린" : "WIDESCREEN") :
+                                                (ko ? "적 요원 방향" : "ENEMY ARROWS"));
+    getStatic(extraValue_)->setVisible(showExtra);
+    if (page_ == 5)
+        getStatic(extraValue_)->setTextFormated("%c", binding_ == Controls::Panic ? '?' : pending_.controls.keys[Controls::Panic]-32);
+    else getStatic(extraValue_)->setText(pending_.controls[extraSetting()] ? "#OPT_ON" : "#OPT_OFF");
+    getOption(extraLeft_)->setVisible(showExtra);
+    getOption(extraRight_)->setVisible(showExtra);
+    static const char *general[] = {"#OPT_MUSIC", "#OPT_EFFECTS", "#OPT_UI", "#OPT_SPEED", "#OPT_INTRO", "#OPT_ROOF"};
+    static const char *en[] = {
+        "TACTICAL PAUSE","SPEED KEYS","HOTKEYS","DOUBLE TAP","ESC MENU","CONFIRM",
+        "SMOOTH PAN","KEYBOARD","MOUSE","EDGE WIDTH","SHIFT BOOST","DOUBLE TAP",
+        "MINIMAP PAN","BOX SELECT","PATHS","HEALTH BARS","ALT MARKERS","AUTO SAVE",
+        "EQUIP KEYS","REPORTS","QUICK SAVE","MAP ZOOM","MIDDLE DRAG","GROUP KEYS",
+        "PREV WEAPON","NEXT WEAPON","MEDIKIT","SHIELD","STOP","HOLSTER"};
+    static const char *kr[] = {
+        "전술 일시정지","게임 속도 조절","전투 단축키","두 번 눌러 이동","일시정지 메뉴","위험 행동 확인",
+        "연속 화면 이동","키보드 속도","마우스 속도","가장자리 범위","고속 이동 배율","두 번 누르기",
+        "미니맵 이동","드래그 선택","이동 경로","체력 표시","Alt 강조 표시","자동 저장",
+        "장비 단축키","연구와 세금 정보","빠른 저장 단축키","지도 확대","가운데 버튼 이동","그룹 단축키",
+        "이전 무기","다음 무기","구급상자","에너지 실드","행동 중지","무기 해제"};
     for (int i = 0; i < Preferences::Count; ++i) {
-        int v = pending_.value[i];
         auto text = getStatic(values_[i]);
-        if (i <= Preferences::Interface) text->setTextFormated("%d%%", v);
+        const bool visible = page_ == 6 ? i < 5 : page_ != 0 || i < Preferences::Cutaway;
+        getStatic(labels_[i])->setVisible(visible);
+        text->setVisible(visible);
+        getOption(decrease_[i])->setVisible(visible);
+        getOption(increase_[i])->setVisible(visible);
+        if (!visible) continue;
+        if (page_ == 6) {
+            const char *titles[] = {"SCREEN MODE","INDOORS","FOREGROUND","INTEGER SCALE","CLICK MARKER"};
+            const char *titlesKo[] = {"화면 모드","실내 건물","시야 가림","정수 배율","클릭 위치 표시"};
+#ifdef __APPLE__
+            const char *modes[] = {"WINDOW","NATIVE","BORDERLESS"};
+            const char *modesKo[] = {"창 모드","네이티브","무테 전체"};
+#else
+            const char *modes[] = {"WINDOW","FULL"};
+            const char *modesKo[] = {"창 모드","전체 화면"};
+#endif
+            const char *styles[] = {"CLASSIC","FADE","HIDE"};
+            const char *stylesKo[] = {"원작","반투명","숨김"};
+            getStatic(labels_[i])->setText(ko ? titlesKo[i] : titles[i]);
+            int style = i == 1 ? pending_.value[Preferences::Cutaway] : pending_.foreground;
+            if (i == 0) text->setText(ko ? modesKo[pending_.startup] : modes[pending_.startup]);
+            else if (i == 3) text->setText(pending_.integerScale ? "#OPT_ON" : "#OPT_OFF");
+            else if (i == 4) text->setText(pending_.controls[Controls::ClickMarker] ? "#OPT_ON" : "#OPT_OFF");
+            else text->setText(ko ? stylesKo[style] : styles[style]);
+            continue;
+        }
+        int v = pending_.value[i];
+        int id = (page_ - 1) * Preferences::Count + i;
+        getStatic(labels_[i])->setText(page_ == 0 ? general[i] : ko ? kr[id] : en[id]);
+        if (page_ == 5) {
+            text->setTextFormated("%c", binding_ == i ? '?' : pending_.controls.keys[i] - 'a' + 'A');
+        } else if (page_) {
+            v = pending_.controls.options[id];
+            if (id == Controls::KeyboardRate || id == Controls::EdgeRate) text->setTextFormated("%d%%", v);
+            else if (id == Controls::Margin && v) text->setTextFormated("%dPX", v);
+            else if (id == Controls::Boost) text->setTextFormated("%dX", v);
+            else if (id == Controls::TapMs) text->setTextFormated("%dMS", v);
+            else text->setText(v ? "#OPT_ON" : "#OPT_OFF");
+        } else if (i <= Preferences::Interface) text->setTextFormated("%d%%", v);
         else if (i == Preferences::Transition && v) text->setTextFormated("%dX", v);
         else text->setText(v ? "#OPT_ON" : "#OPT_OFF");
     }
+    needRendering();
 }
 
 void ConfMenu::handleShow() {
+    page_ = 0;
+    binding_ = -1;
     // Keep the controls legible against the animated artwork.
+    g_Screen.drawRect(18, 157, 252, 174, fs_cmn::kColorDarkGreen);
+    g_Screen.drawRect(20, 159, 248, 170, fs_cmn::kColorBlack);
     g_Screen.drawRect(280, 157, 334, 174, fs_cmn::kColorDarkGreen);
     g_Screen.drawRect(282, 159, 330, 170, fs_cmn::kColorBlack);
     menu_manager_->saveBackground();
@@ -186,10 +276,60 @@ void ConfMenu::handleLeave() {
 }
 
 void ConfMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
+    if (currPanel_ == PNL_MAIN) {
+        binding_ = -1;
+        getStatic(panelMsgId_)->setText("#CONF_MAIN_MSG");
+        for (int i = 0; i < 7; ++i) {
+            if (actionId == pages_[i]) {
+                page_ = i;
+                refreshSettings();
+                return;
+            }
+        }
+        if (actionId == extraLeft_ || actionId == extraRight_) {
+            if (page_ == 5) {
+                binding_ = Controls::Panic;
+                getStatic(panelMsgId_)->setText(g_Ctx.currLanguage() == AppContext::KOREAN ?
+                    "문자 키 입력 / ESC 취소" : "PRESS LETTER / ESC CANCEL");
+            }
+            else pending_.controls.adjust(extraSetting(), 1);
+            refreshSettings();
+            return;
+        }
+        if (actionId == classic_ || actionId == modern_) {
+            pending_.controls.preset(actionId == modern_);
+            pending_.foreground = pending_.value[Preferences::Cutaway] =
+                actionId == modern_ ? Preferences::Fade : Preferences::Original;
+            page_ = 1;
+            refreshSettings();
+            return;
+        }
+    }
     for (int i = 0; i < Preferences::Count; ++i) {
         if (actionId != decrease_[i] && actionId != increase_[i]) continue;
         if (currPanel_ != PNL_MAIN) return;
-        pending_.adjust(i, actionId == decrease_[i] ? -1 : 1);
+        int dir = actionId == decrease_[i] ? -1 : 1;
+        if (page_) {
+            if (page_ == 6) {
+#ifdef __APPLE__
+                constexpr int modes = 3;
+#else
+                constexpr int modes = 2;
+#endif
+                if (i == 0) pending_.startup = (pending_.startup + dir + modes) % modes;
+                if (i == 1) pending_.adjust(Preferences::Cutaway, dir);
+                if (i == 2) pending_.foreground = (pending_.foreground + dir + 3) % 3;
+                if (i == 3) pending_.integerScale = !pending_.integerScale;
+                if (i == 4) pending_.controls.adjust(Controls::ClickMarker, dir);
+            } else if (page_ == 5) {
+                binding_ = i;
+                getStatic(panelMsgId_)->setText(g_Ctx.currLanguage() == AppContext::KOREAN ?
+                    "문자 키 입력 / ESC 취소" : "PRESS LETTER / ESC CANCEL");
+            } else pending_.controls.adjust((page_ - 1) * Preferences::Count + i, dir);
+            refreshSettings();
+            return;
+        }
+        pending_.adjust(i, dir);
         refreshSettings();
         if (i <= Preferences::Interface) g_App.applyVolumes(pending_);
         if (i == Preferences::Interface) g_App.gameSounds().play(snd::MENU_CHANGE);
@@ -247,6 +387,19 @@ void ConfMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
 }
 
 bool ConfMenu::handleUnknownKey(Key key, const int modKeys) {
+    if (binding_ >= 0) {
+        if (key.repeat) return true;
+        if (key.keyFunc != KFC_ESCAPE && !pending_.controls.bind(binding_, key.unicode)) {
+            getStatic(panelMsgId_)->setText(g_Ctx.currLanguage() == AppContext::KOREAN ?
+                "예약 또는 중복 키" : "RESERVED OR DUPLICATE");
+            return true;
+        }
+        if (key.keyFunc != KFC_ESCAPE) pending_.controls.options[Controls::Shortcuts] = 1;
+        binding_ = -1;
+        getStatic(panelMsgId_)->setText("#CONF_MAIN_MSG");
+        refreshSettings();
+        return true;
+    }
     if (currPanel_ != PNL_MAIN) {
         if (key.keyFunc == KFC_ESCAPE) {
             showMainPanel();

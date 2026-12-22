@@ -117,7 +117,7 @@ void WeaponHolder::destroyAllWeapons() {
  * Calls onWeaponDeselected() and onWeaponSelected().
  */
 void WeaponHolder::selectWeapon(uint8 n) {
-    assert(n < weapons_.size());
+    if (n >= weapons_.size()) return;
     WeaponInstance *pNewWeapon = weapons_[n];
     if (canSelectWeapon(pNewWeapon)) {
         // First deselect current weapon if any

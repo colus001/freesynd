@@ -30,6 +30,7 @@
 #include "debriefmenu.h"
 #include "menus/gamemenuid.h"
 #include "mission.h"
+#include "app.h"
 #include "model/squad.h"
 #include "core/gamecontroller.h"
 #include "core/gamesession.h"
@@ -121,6 +122,8 @@ void DebriefMenu::handleShow() {
     updateStatsFields(pMission);
 
     checkNewWeaponFound();
+    if (pMission->completed() && g_Ctx.preferences.controls[Controls::Autosave] &&
+        !g_App.checkpoint(false)) fprintf(stderr, "Could not create victory save\n");
 }
 
 void DebriefMenu::updateStatsFields(Mission *pMission) {

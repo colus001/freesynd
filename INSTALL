@@ -80,7 +80,7 @@ Install and Run OpenSynd
     * Linux Installation
     ------------------
       Ubuntu 24.04: in the download folder run
-        sudo apt install ./OpenSynd-0.9.0-preview.3-linux-$(dpkg --print-architecture).deb
+        sudo apt install ./OpenSynd-0.9.0-preview.4-linux-$(dpkg --print-architecture).deb
       Start opensynd from the Games menu or a terminal. Install zenity when
       building from source to enable the graphical folder picker.
 
@@ -171,7 +171,7 @@ Install and Run OpenSynd
 
     From a clean checkout matching origin/master, run:
 
-        ./scripts/release.sh v0.9.0-preview.3
+        ./scripts/release.sh v0.9.0-preview.4
 
     Use the tag matching FREESYND_RELEASE. The script signs and notarizes a
     Universal Mac build locally, combines it with the Windows and Linux
@@ -209,8 +209,11 @@ Run opensynd --help to see usage information.
       Toggle with Alt+Enter or Control+Command+F on Mac.
     * window_scale: Initial scale from 1 to 4 (default 2, 1280x800).
       Drag the window edges or use Ctrl+Shift+1 through Ctrl+Shift+4
-      (Command+1 through Command+4 on Mac). Presets fit the usable desktop. The 640x400 play area
-      keeps its aspect ratio and unused space is filled with black.
+      (Command+1 through Command+4 on Mac). Presets fit the usable desktop.
+    * widescreen: Expand the 640x400 battlefield up to 1440x400 to match
+      wide windows. Menus and movies always use 640x400. Default false.
+    * integer_scale: Use whole-number display scaling. Default false.
+    * enemy_arrows: Indicate enemy agents beyond the minimap. Default false.
     * play_intro: Play the introduction on each launch (default false).
     * music_volume, effects_volume, ui_volume: Percentages from 0 to 100.
       Defaults are 50, 70 and 20 respectively.
@@ -235,6 +238,10 @@ Saved Games
   * Windows: the folder containing opensynd.exe, + "save"
   * Linux: $HOME/.freesynd/save/
   * Mac: $HOME/Library/Application Support/FreeSynd/save/
+
+  American Revolt uses save-revolt instead of save. The opensynd subfolder
+holds rotating campaign snapshots 10-14 and quick save 15. Manual slots
+00-09 remain in the campaign folder and keep the existing file format.
 
   You may note that this location is based on the default ini file location.
 The saved games location will not be affected by specifying a different path

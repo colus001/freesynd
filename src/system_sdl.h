@@ -31,7 +31,7 @@
 
 #include "keys.h"
 
-//! SDL2 video and input with a fixed logical resolution and a texture cursor.
+//! SDL2 video and input with a shared logical viewport and texture cursor.
 class SystemSDL : public System {
 public:
     SystemSDL();
@@ -41,6 +41,7 @@ public:
     void setTextInput(bool active) override;
 
     void updateScreen() override;
+    bool updateViewport(bool wide) override;
     //! Pumps an event from the event queue
     bool pumpEvents(FS_Event *pEvtOut) override;
     void delay(int msec) override;

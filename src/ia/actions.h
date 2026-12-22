@@ -237,6 +237,7 @@ public:
     WalkAction(const TilePoint &locT, int speed = -1);
     //! Walk to given object
     WalkAction(ShootableMapObject *smo, int speed = -1);
+    const TilePoint &destination() const { return destLocT_; }
 
     //! Set the destination as the location of the given object
     void setDestination(ShootableMapObject *smo);
@@ -429,6 +430,8 @@ public:
     PickupWeaponAction(WeaponInstance *pWeapon);
 
     void setWeapon(WeaponInstance *pWeapon) { pWeapon_ = pWeapon; }
+private:
+    bool canPickUp(Mission *mission, PedInstance *ped) const;
 protected:
     void doStart(Mission *pMission, PedInstance *pPed);
     bool doExecute(int elapsed, Mission *pMission, PedInstance *pPed);
@@ -458,6 +461,7 @@ protected:
 class DriveVehicleAction : public MovementAction {
 public:
     DriveVehicleAction(GenericCar *pVehicle, const TilePoint &dest);
+    const TilePoint &destination() const { return dest_; }
 
 protected:
     void doStart(Mission *pMission, PedInstance *pPed);
@@ -705,13 +709,16 @@ protected:
  */
 class AutomaticShootAction : public ShootAction {
 public:
-    AutomaticShootAction(const WorldPoint &aimedAt, WeaponInstance *pWeapon);
+    AutomaticShootAction(const WorldPoint &aimedAt, WeaponInstance *pWeapon, PedInstance *npcTarget = nullptr);
 
     bool execute(int elapsed, Mission *pMission, PedInstance *pPed);
     void stop();
 protected:
     /*! Fire rate.*/
     fs_utils::Timer fireRateTimer_;
+    PedInstance *npcTarget_;
+    int shots_ = 0;
+    bool releasePending_ = false;
 };
 
 /*!

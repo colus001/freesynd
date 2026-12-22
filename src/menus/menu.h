@@ -122,6 +122,7 @@ public:
      * been defined) and the menu closed.
      */
     virtual void handleLeave() {}
+    virtual void handleFocusLost() {}
 
     //! Handles key pressed
     void keyEvent(Key key, const int modKeys);
@@ -146,6 +147,7 @@ public:
     void selectToggleAction(int id) { group_.selectButton(id); }
 
     void captureInputBy(TextField *pTextfield);
+    virtual bool capturesShortcut() const { return false; }
     bool isPaused() { return paused_; }
 
     MenuManager *getMenuManager() { return menu_manager_; }

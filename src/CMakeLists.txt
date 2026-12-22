@@ -50,6 +50,7 @@ set (SOURCES
 	menus/debriefmenu.cpp
 	menus/flimenu.cpp
 	menus/gameplaymenu.cpp
+	menus/gamecontrols.cpp
 	menus/loadingmenu.cpp
 	menus/loadsavemenu.cpp
 	menus/logoutmenu.cpp

@@ -29,6 +29,7 @@
 
 #include "utils/file.h"
 #include "menus/mapmenu.h"
+#include "app.h"
 #include "appcontext.h"
 #include "menus/gamemenuid.h"
 #include "core/gamesession.h"
@@ -245,7 +246,8 @@ void MapMenu::handleBlockSelected() {
         getOption(incrTaxButId_)->setVisible(false);
     }
 
-    /*addDirtyRect(192, 310, 260, 70);*/
+    // Restore the original panel when changing regions or shortening a report.
+    addDirtyRect(128, 374, 384, 20);
 }
 
 void MapMenu::handleTick(int elapsed) {
@@ -360,6 +362,31 @@ void MapMenu::handleRender(DirtyList &dirtyList) {
 
     // Draws the selector
     drawSelector();
+    if (g_Ctx.preferences.controls[Controls::Reports]) {
+        const auto &block = g_Session.getSelectedBlock();
+        if (block.status == BLK_FINISHED) {
+            const bool ko = g_Ctx.currLanguage() == AppContext::KOREAN;
+            const int rate = block.tax + block.addToTax;
+            const int days = block.daysToNextStatus - block.daysStatusElapsed;
+            const bool revolt = block.popStatus == STAT_DISCONTENT &&
+                (rate > 30 || (block.tax > 30 && days == 1));
+            std::string label = revolt ? (ko ? "반란 위험" : "REVOLT RISK") :
+                rate > 30 ? (ko ? "민심 악화" : "UNREST") :
+                block.popStatus == STAT_VERY_HAPPY ? (ko ? "민심 안정" : "STABLE") :
+                (ko ? "민심 회복" : "RECOVERY");
+            if (block.addToTax) {
+                const int delta = g_Session.getTaxRevenue(block.population, rate) -
+                                  g_Session.getTaxRevenue(block.population, block.tax);
+                label += ko ? "   적용 후 일일 세수 " : "   DAILY TAX CHANGE ";
+                if (delta > 0) label += "+";
+                label += std::to_string(delta);
+            } else if (days > 0 && (rate > 30 || block.popStatus != STAT_VERY_HAPPY)) {
+                label += "   " + std::to_string(days) + (ko ? "일 후" : " DAYS");
+            }
+            auto *font = getMenuFont(FontManager::SIZE_1);
+            font->drawText(324 - font->textWidth(label.c_str(), false) / 2, 376, label.c_str(), true);
+        }
+    }
 }
 
 void MapMenu::handleLeave() {
@@ -413,6 +440,7 @@ void MapMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
 }
 
 bool MapMenu::handleUnknownKey(Key key, const int modKeys) {
+    if (g_App.campaignShortcut(key, modKeys)) return true;
     bool consumed = false;
     if (key.keyFunc == KFC_LEFT) {
         // navigate among available missions by decreasing index
@@ -423,7 +451,7 @@ bool MapMenu::handleUnknownKey(Key key, const int modKeys) {
                 index = GameSession::NB_MISSION + index;
             }
             Block blk = g_Session.getBlock(index);
-            if (blk.status == BLK_AVAIL) {
+            if (blk.status == BLK_AVAIL || blk.status == BLK_REBEL) {
                 g_Session.setSelectedBlockId(index);
                 consumed = true;
                 break;
@@ -435,7 +463,7 @@ bool MapMenu::handleUnknownKey(Key key, const int modKeys) {
         for (int i = 1; i < GameSession::NB_MISSION; i++) {
             int index = (start + i) % GameSession::NB_MISSION;
             Block blk = g_Session.getBlock(index);
-            if (blk.status == BLK_AVAIL) {
+            if (blk.status == BLK_AVAIL || blk.status == BLK_REBEL) {
                 g_Session.setSelectedBlockId(index);
                 consumed = true;
                 break;

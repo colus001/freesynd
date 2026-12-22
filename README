@@ -1,4 +1,4 @@
-OpenSynd 0.9.0-preview.3
+OpenSynd 0.9.0-preview.4
 ------------------------
 OpenSynd is a fork of FreeSynd, a free, cross-platform reimplementation
 of the engine for Bullfrog's "Syndicate". Original game data is required.
@@ -40,7 +40,7 @@ launch. See INSTALL for build instructions and configuration.
 Running under Linux
 --------------------
 On Ubuntu 24.04, install the amd64 (Intel/AMD) or arm64 package using
-sudo apt install ./OpenSynd-0.9.0-preview.3-linux-$(dpkg --print-architecture).deb
+sudo apt install ./OpenSynd-0.9.0-preview.4-linux-$(dpkg --print-architecture).deb
 Then launch OpenSynd from Games or type "opensynd".
 
 Running under Windows
@@ -69,7 +69,75 @@ Edit the freesynd.ini file to configure the game. The location of the file
 and a description of the options can be found in the file INSTALL under the
 heading "Configuring OpenSynd".
  
-Commands
+Optional controls (main menu > F1)
+----------------------------------
+Classic is the default. Choose Modern to enable the following features, or
+change individual options and select Accept. Both presets reset combat keys.
+Display lets you keep, fade or hide indoor roofs and foreground tiles
+independently. Classic keeps both intact; Modern fades both. Screen mode
+applies on next launch. On macOS fullscreen uses a native Space by default;
+select Borderless to suppress the menu bar during edge scrolling.
+Ctrl+Cmd+F or Alt+Return toggles fullscreen.
+Display > Integer scale keeps each game pixel square at whole-number
+magnification on HiDPI and standard displays. This may add black borders.
+It defaults to off and neither control preset changes it.
+
+ * WASD / arrows / screen edges: pan. Shift accelerates. Set edge width to
+   zero to disable edge scrolling in smooth mode. Middle drag moves the map.
+ * Wheel or [ / ]: zoom out and in (0.5x, 1x, 2x). The sidebar stays
+   at its original size. Minimap: left pan, right move.
+ * With multiple agents selected, left-click a selected agent or the gap
+   in a tight group to scatter. On open ground each squad slot spreads
+   two tiles out along each axis. Vehicles keep their current orders.
+ * Agent routing uses A* for squad members on foot. Normal group moves
+   centre the formation on the chosen point and minimise crossing.
+   Agents yield at narrow openings and look for detours around closed
+   gates and traffic. Disable routing for classic paths and fixed slots.
+ * Reports shows the remaining research cost at current funding, changes
+   in daily tax revenue at the current population, and revolt warnings.
+ * Screen > Click Marker shows small yellow rings at selected agents'
+   destinations, including queued moves during tactical pause. Invalid
+   ground flashes a red X. Aiming uses the existing cursor.
+ * Press both mouse buttons on the map or use R (Combat Keys > Panic Mode)
+   to boost all three IPA doses and automatically engage enemy agents and
+   armed guards or police in sight. Agents stop walking to aim before
+   firing. Moving again interrupts automatic fire. Issue a new move order
+   after combat to continue walking. Agents keep scanning between bursts
+   while intelligence and perception exceed dependency. X cancels Panic Mode.
+   Z holsters weapons without changing doses. Draw a gun to resume auto-fire.
+   Toggle again to restore the selected agents' previous doses. Dependency
+   and fatigue are preserved. A red exclamation mark identifies active agents.
+ * If native fullscreen fails to switch on macOS, choose Borderless in
+   Display and restart. The pointer can reach the top edge for scrolling.
+ * Camera > Widescreen: expand the battlefield horizontally when the window
+   or fullscreen display is wider than 16:10. The logical height stays at
+   400 pixels; width ranges from 640 to 1440. Menus keep the original layout.
+ * Assists > Enemy arrows: red triangles along the minimap edge point
+   toward enemy agents outside its current range. Nearby bearings merge.
+   This setting is off in Classic and on in Modern.
+ * Double-tap 1-4 or a portrait to center. 0 selects all; double 0 centers.
+   Shift-number toggles group members. Tab / Shift-Tab cycles agents.
+   Left drag selects agents. Shift-click queues movement.
+ * Space toggles tactical pause; you can still give orders. P pauses input
+    and simulation. - / + selects 0.5x, 1x, 2x or 4x. Esc opens the menu.
+    Click Quit Game in the pause menu to exit after confirmation. The
+    separate Abort button ends only the mission. Esc returns to the previous panel.
+ * Q/E cycles weapons, H uses a medikit, G selects a shield, X stops,
+   Z holsters. Change these six letters under Combat Keys. Hold Alt for
+   markers. Press ? for help.
+ * Equipment: 1-4 selects an agent, 0 toggles all, Tab switches tabs,
+   Enter buys the displayed item, R reloads and Esc closes the details.
+   Shift+R or the cost at the bottom refills all eligible equipment for
+   the selected agent (or squad with 0). Insufficient funds cancel the order.
+ * Main menu or world map: Ctrl (Mac: Command) + S/L saves/loads a campaign
+   quick save; Ctrl/Command + comma opens preferences. Loading replaces
+   unsaved progress. Automatic saves rotate through five separate slots
+    before deployment and after victory. Retry restores the deployment save.
+    History lists snapshots newest first. Quick and automatic saves preserve
+    the selected region and pending tax changes.
+   These are campaign saves; they do not record a battle in progress.
+
+Classic commands
 --------
 -- Mission Selection:
  * 0     : Puts the selector on first mission.

@@ -99,6 +99,7 @@ public:
     bool drawToScreen(int x, int y, bool translucent = false);
 
     inline bool notTransparent() { return not_alpha_; }
+    bool coversAgent(int footX, int footY) const;
 
 protected:
     /*! Each tile has a unique id.*/

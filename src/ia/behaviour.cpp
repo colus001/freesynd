@@ -228,11 +228,13 @@ void PersuadedBehaviourComponent::handleBehaviourEvent(PedInstance *pPed, Behavi
         } else {
             Action::ActionType *pType = static_cast<Action::ActionType *> (pCtxt);
             if (*pType == Action::kActTypePickUp) {
-                if (pPed->owner()->isArmed()) {
-                    pPed->selectWeapon(0);
-                }
-                // weapon found so back to normal
+                // ActionEnded also fires on failure, e.g. another follower
+                // reached the same weapon first.
                 status_ = kPersuadStatusFollow;
+                if (pPed->owner() && pPed->owner()->isArmed()) {
+                    if (pPed->numWeapons()) pPed->selectWeapon(0);
+                    else status_ = kPersuadStatusLookForWeapon;
+                }
             } else if (*pType == Action::kActTypeDrop) {
                 // weapon dropped so look for another
                 status_ = kPersuadStatusLookForWeapon;

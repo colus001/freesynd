@@ -68,6 +68,7 @@ public:
     int getMinFunding() { return minFunding_; }
     int getMaxFunding() { return minFunding_ * 100; }
     int getCurrFunding();
+    int remainingCost() const;
     //! Returns the current status
     EResStatus getStatus() { return status_; }
 

@@ -101,6 +101,7 @@ void File::getFullPathForSaveSlot(int slot, std::string &path) {
     if (c != '\\' && c != '/')
         path.append("/");
     path.append(revolt_ ? "save-revolt/" : "save/");
+    if (slot >= 10) path.append("opensynd/");
 
     std::ostringstream out;
     if (slot < 10) {
@@ -306,8 +307,7 @@ void File::processSaveFile(const std::string& filename, std::vector<std::string>
 
     std::istringstream iss( name );
     int index;
-    iss >> index;
-    if (index < 10) {
+    if ((iss >> index) && index >= 0 && index < 10 && size_t(index) < files.size()) {
         PortableFile infile;
         std::string full_filename;
         getFullPathForSaveSlot(index, full_filename);

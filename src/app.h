@@ -65,6 +65,14 @@ class App : public Singleton < App > {
     bool initialize(const std::string& iniPath, bool interactive = false);
     bool savePreferences(const Preferences &prefs);
     void applyVolumes(const Preferences &prefs);
+    static constexpr int QuickSlot = 15;
+    int latestSave(bool automaticOnly = false) const;
+    std::vector<int> saveHistory() const;
+    bool checkpoint(bool before);
+    bool canRetry() const { return retrySlot_ >= 0; }
+    void requestRetry() { retryRequested_ = canRetry(); }
+    bool prepareMission();
+    bool campaignShortcut(Key key, int mods);
 
     void setCheatCode(const char *name);
 
@@ -152,6 +160,9 @@ private:
     std::unique_ptr<System> system_;
 
     std::string iniPath_;
+    int retrySlot_ = -1;
+    int retryBlock_ = 0;
+    bool retryRequested_ = false;
 
     GameSpriteManager game_sprites_;
     MapManager maps_;

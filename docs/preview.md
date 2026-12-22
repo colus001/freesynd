@@ -11,11 +11,23 @@
 
 ## 변경 사항 · What's new
 
-- 메인 메뉴 **환경 및 기업 설정(F1)**에서 배경음악, 게임 효과음, 메뉴 효과음, 메뉴 전환(끄기·1배·2배·4배), 인트로와 건물 투명화를 조절하세요. **확인**을 누르면 저장됩니다.
-- 분대 편성 화면에서 무기별 무게와 요원별 총 무게·한도, 과적 시 속도 페널티를 확인할 수 있습니다.
-- 다층 건물의 위층 바닥과 창문이 시야를 가리던 문제와 Mac 폴더 선택 버튼의 이중 테두리를 수정했습니다.
+- **F1 → 현대식 → 확인**으로 새 조작을 켜세요. 기본값은 원작이며 기능과 전투 단축키를 개별 설정할 수 있습니다.
+- `Space`로 전술 정지 중 명령을 내리고 `P`로 완전히 멈추세요. 배속, WASD 이동, 드래그 선택, 요원 번호 두 번 눌러 화면 이동, 지도 확대와 와이드스크린을 지원합니다.
+- 분대를 선택하고 밀집한 요원 사이를 클릭하면 흩어집니다. 개선된 길찾기는 좁은 통로와 장애물을 고려합니다. 작은 원은 각 요원의 목적지를 표시합니다.
+- `R` 또는 마우스 양쪽 버튼으로 비상 전투를 켜면 요원이 멈춰 조준하고 자동 교전합니다. `Z`는 무기만 내리고, `R` 재입력이나 `X`는 모드를 해제합니다.
+- 건물 표시 옵션, 미니맵 적 방향, 장비 일괄 보충, 연구·세금 정보, 캠페인 자동 저장과 재시작을 추가했습니다. 설득한 NPC가 같은 무기를 주울 때 발생하던 크래시도 수정했습니다.
 
-Press **F1** on the main menu to adjust music, game effects, menu sounds, transition speed (off/1×/2×/4×), intro playback and building transparency. Choose **Accept** to save. Equipment now shows weapon weight, load limits and speed penalties. This preview also fixes obscured interiors in multi-storey buildings and the extra focus outline in the Mac launcher.
+- **F1 → Modern → Accept** enables the new controls. Classic remains the default. Customize individual features and combat keys in F1.
+- Issue orders during tactical pause (`Space`) or freeze play with `P`. Adjust speed, pan with WASD, drag-select agents, double-tap a number to center, zoom the map, and enable widescreen.
+- Click between tightly grouped selected agents to scatter. Improved routing handles narrow passages and obstacles. Small rings show individual destinations.
+- Toggle Panic Mode with `R` or both mouse buttons. Agents stop to aim and engage automatically. `Z` holsters weapons; press `R` again or `X` to disengage.
+- Added building visibility options, minimap enemy arrows, squad resupply, research and tax reports, campaign autosaves and retries. Fixed a crash when followers compete for a weapon.
+
+## 알려진 제한 사항 · Known limitations
+
+저장은 캠페인 진행 상황만 보존합니다. 전투 중 위치와 행동은 복원되지 않습니다. macOS에서 네이티브 전체 화면 전환이 간헐적으로 실패하면 F1 → 화면에서 무테 전체 화면을 선택하고 재시작하세요.
+
+Saves preserve campaign progress only. Mid-battle positions and orders are not restored. If native macOS fullscreen transitions fail, choose Borderless in F1 → Display and restart.
 
 ## 시작하기
 

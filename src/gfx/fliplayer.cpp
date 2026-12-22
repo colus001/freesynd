@@ -25,6 +25,7 @@
 #include <cstdio>
 
 #include "fliplayer.h"
+#include "app.h"
 #include "screen.h"
 #include "utils/log.h"
 #include "menus/menumanager.h"
@@ -441,6 +442,7 @@ bool FliPlayer::play(bool intro, Font *pIntroFont, int speed) {
     while (hasFrames()) {
         // Consumes events now so they won't be piled up after the animation
         pManager_->handleEvents();
+        if (!g_App.isRunning()) return false;
 
         if (!decodeFrame())
             break;

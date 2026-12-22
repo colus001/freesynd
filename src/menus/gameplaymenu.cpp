@@ -28,6 +28,7 @@
 
 #include <stdio.h>
 #include <assert.h>
+#include <algorithm>
 #include "app.h"
 #include "gameplaymenu.h"
 #include "menus/gamemenuid.h"
@@ -248,7 +249,7 @@ void GameplayMenu::initWorldCoords()
     Point2D start;
     mission_->get_map()->tileToScreenPoint(p_leader->tileX(),
         p_leader->tileY(), mission_->mmax_z_ + 1, 0, 0, &start);
-    start.x -= (GAME_SCREEN_WIDTH - 129) / 2;
+    start.x -= (g_Screen.frameWidth() - 129) / 2;
     start.y -= GAME_SCREEN_HEIGHT / 2;
 
     if (start.x < 0)
@@ -285,6 +286,22 @@ void GameplayMenu::initWorldCoords()
  * Place to do some initialising.
  */
 void GameplayMenu::handleShow() {
+    g_System.updateViewport(g_Ctx.preferences.controls[Controls::Widescreen]);
+    zoom_ = 0;
+    tactical_ = markers_ = paused_ = false;
+    panel_ = Closed;
+    panic_.assign(AgentManager::kMaxSlot, PanicState{});
+    panicCursor_ = 0;
+    pendingClick_ = {};
+    clickMs_ = 0;
+    mapButtons_ = 0;
+    routeNoticeMs_ = blockedAgents_ = 0;
+    drag_ = None;
+    speed_ = 2;
+    lastNumber_ = -1;
+    remainder_ = 0;
+    fractionX_ = fractionY_ = 0;
+    singleBurst_.clear();
     mission_ = g_Session.getMission();
     mission_->start();
     // init selection to the first selectable agent
@@ -322,8 +339,43 @@ int qanim = 1959, qframe = 0;
 
 void GameplayMenu::handleTick(int elapsed)
 {
-    if (paused_)
-        return;
+    dispatchMapClick();
+    const int previousWidth = g_Screen.frameWidth();
+    if (g_System.updateViewport(g_Ctx.preferences.controls[Controls::Widescreen])) {
+        // Keep the same world point centred when the window changes shape.
+        drag_ = None;
+        setOrigin(displayOriginPt_.x + (previousWidth - g_Screen.frameWidth()) / 2, displayOriginPt_.y);
+        g_System.getMousePos(&last_motion_x_, &last_motion_y_);
+        handleMouseMotion(last_motion_x_, last_motion_y_, 0, KMD_NONE);
+    }
+    if (paused_ || panel_ != Closed) return;
+    if (clickMs_ > 0) {
+        clickMs_ = std::max(0, clickMs_ - elapsed);
+        needRendering();
+    }
+    if (routeNoticeMs_ > 0) {
+        routeNoticeMs_ -= elapsed;
+        if (routeNoticeMs_ <= 0) routeFeedback(0);
+    }
+    if (pan(elapsed)) {
+        needRendering();
+        handleMouseMotion(last_motion_x_, last_motion_y_, 0, KMD_NONE);
+    }
+    if (tactical_) return;
+    // Keep UI and camera on real time. Subdivide accelerated frames so
+    // collision detection, projectiles and AI still get normal time steps.
+    int time = elapsed * speed_ + remainder_;
+    remainder_ = time % 2;
+    time /= 2;
+    if (speed_ <= 2) simulate(time);
+    else while (time > 0) {
+        const int slice = std::min(time, 33);
+        simulate(slice);
+        time -= slice;
+    }
+}
+
+void GameplayMenu::simulate(int elapsed) {
     bool change = false;
     tick_count_ += elapsed;
 
@@ -340,20 +392,10 @@ void GameplayMenu::handleTick(int elapsed)
         canPlayPoliceWarnSound_ = true;
     }
 
-    // Scroll the map
-    if (scroll_x_ != 0) {
-        change = scrollOnX();
-        scroll_x_ = 0;
-    }
-
-    if (scroll_y_ != 0) {
-        change = scrollOnY();
-        scroll_y_ = 0;
-    }
-
     if (tick_count_ - last_animate_tick_ > 33) {
         int diff = tick_count_ - last_animate_tick_;
         last_animate_tick_ = tick_count_;
+        if (!mission_->completed() && !mission_->failed()) updatePanic(diff);
 
         for (size_t i = 0; i < mission_->numSfxObjects(); i++) {
             SFXObject *pSfx = mission_->sfxObjects(i);
@@ -366,6 +408,8 @@ void GameplayMenu::handleTick(int elapsed)
 
         for (size_t i = 0; i < mission_->numPeds(); i++)
             change |= mission_->ped(i)->animate(diff, mission_);
+        for (auto *agent : singleBurst_) agent->stopShooting();
+        singleBurst_.clear();
 
 
         for (size_t i = 0; i < mission_->numVehicles(); i++)
@@ -403,14 +447,32 @@ void GameplayMenu::handleTick(int elapsed)
 
 void GameplayMenu::handleRender(DirtyList &dirtyList)
 {
+    auto viewport = displayOriginPt_;
+    if (zoom_ < 0) {
+        viewport.x -= (g_Screen.frameWidth() - 128) / 2;
+        viewport.y -= GAME_SCREEN_HEIGHT / 2;
+        g_Screen.beginOverview();
+    }
     g_Screen.clear(0);
-    map_renderer_.render(displayOriginPt_);
+    map_renderer_.render(viewport, markers_);
+    if (zoom_ < 0) g_Screen.finishOverview();
+    drawIndicators();
+    if (zoom_ > 0) {
+        const int width = (g_Screen.frameWidth() - 128) / 2;
+        zoomBuffer_.resize(width * 200);
+        for (int row = 0; row < 200; ++row)
+            std::copy_n(g_Screen.pixels() + (row + 100) * g_Screen.frameWidth() + zoomLeft(),
+                        width, zoomBuffer_.data() + row * width);
+        g_Screen.scale2x(128, 0, width, 200, zoomBuffer_.data(), width, false);
+    }
+    drawClickMarker();
     g_Screen.drawRect(0,0, 129, GAME_SCREEN_HEIGHT);
     agt_sel_renderer_.render(selection_, mission_->getSquad());
     drawSelectAllButton();
     drawMissionHint(0);
     drawWeaponSelectors();
     mm_renderer_.render(kMiniMapScreenX, kMiniMapScreenY);
+    drawControls();
 
 #ifdef _DEBUG
     // drawing of different sprites
@@ -470,8 +532,24 @@ void GameplayMenu::handleRender(DirtyList &dirtyList)
 #endif
 }
 
+void GameplayMenu::handleFocusLost() {
+    pendingClick_ = {};
+    mapButtons_ = 0;
+    if (isPlayerShooting_) stopShootingEvent();
+    if (drag_ == SelectBox || markers_) needRendering();
+    drag_ = None;
+    markers_ = false;
+    lastNumber_ = -1;
+    ipa_chng_.ipa_chng = -1;
+    scroll_x_ = scroll_y_ = 0;
+    last_motion_x_ = g_Screen.frameWidth() / 2;
+    last_motion_y_ = GAME_SCREEN_HEIGHT / 2;
+    target_ = nullptr;
+}
+
 void GameplayMenu::handleLeave()
 {
+    g_System.updateViewport(false);
     g_App.music().stopPlayback();
 
     g_System.hideCursor();
@@ -498,6 +576,23 @@ void GameplayMenu::handleLeave()
 
 void GameplayMenu::handleMouseMotion(int x, int y, int state, const int modKeys)
 {
+    if (panel_ != Closed) {
+        const int row = panelRowAt(x, y);
+        if (hoverRow_ != row) {
+            hoverRow_ = row;
+            needRendering();
+        }
+        return;
+    }
+    if (paused_) return;
+    if (drag_ == PanMap) {
+        const int scale = zoom_ > 0 ? 2 : 1;
+        const int step = zoom_ < 0 ? 2 : 1;
+        setOrigin(displayOriginPt_.x + step * (last_motion_x_ / scale - x / scale),
+                  displayOriginPt_.y + step * (last_motion_y_ / scale - y / scale));
+    } else if (drag_ == MiniMapDrag && x < 128 && y >= kMiniMapScreenY) {
+        handleClickOnMinimap(x, y);
+    } else if (drag_ == SelectBox) needRendering();
     last_motion_tick_ = tick_count_;
     last_motion_x_ = x;
     last_motion_y_ = y;
@@ -525,22 +620,19 @@ void GameplayMenu::handleMouseMotion(int x, int y, int state, const int modKeys)
             ipa_chng_.ipa_chng = -1;
     }
 
-    if (last_motion_x_ < 5) {
-        scroll_x_ = - SCROLL_STEP;
-    } else if (last_motion_x_ > GAME_SCREEN_WIDTH - 5) {
-        scroll_x_ = SCROLL_STEP;
+    if (!g_Ctx.preferences.controls[Controls::Pan] && drag_ == None) {
+        if (last_motion_x_ < 5) scroll_x_ = -SCROLL_STEP;
+        else if (last_motion_x_ > g_Screen.frameWidth() - 5) scroll_x_ = SCROLL_STEP;
+        if (last_motion_y_ < 5) scroll_y_ = -SCROLL_STEP;
+        else if (last_motion_y_ > GAME_SCREEN_HEIGHT - 5) scroll_y_ = SCROLL_STEP;
     }
 
-    if (last_motion_y_ < 5) {
-        scroll_y_ = - SCROLL_STEP;
-    } else if (last_motion_y_ > GAME_SCREEN_HEIGHT - 5) {
-        scroll_y_ = SCROLL_STEP;
-    }
-
+    const bool onMap = x >= 129;
+    mapPixel(x, y);
     bool inrange = false;
     target_ = NULL;
 
-    if (x > 128) {
+    if (onMap) {
 #ifdef _DEBUG
         // During debug our agents are included in possible targets
         for (size_t i = 0; mission_ && i < mission_->numPeds(); ++i) {
@@ -637,13 +729,13 @@ void GameplayMenu::handleMouseMotion(int x, int y, int state, const int modKeys)
         } else if (target_->nature() == MapObject::kNatureWeapon) {
             g_System.usePickupCursor();
         }
-    } else if (x > 128) {
+    } else if (onMap) {
             g_System.usePointerCursor();
     } else {
             g_System.usePointerYellowCursor();
     }
 
-    if (x < 129 && isPlayerShooting_) {
+    if (!onMap && isPlayerShooting_) {
         stopShootingEvent();
     }
 
@@ -665,8 +757,30 @@ void GameplayMenu::handleMouseMotion(int x, int y, int state, const int modKeys)
 
 bool GameplayMenu::handleMouseDown(int x, int y, int button, const int modKeys)
 {
+    const auto &controls = g_Ctx.preferences.controls;
+    if (panel_ != Closed) {
+        const int row = panelRowAt(x, y);
+        if (button == kMouseLeftButton && row >= 0) panelAction(row);
+        return true;
+    }
     if (paused_)
         return true;
+    if (x >= 129 && (button == kMouseLeftButton || button == kMouseRightButton)) {
+        mapButtons_ |= SDL_BUTTON(button);
+        if (mapButtons_ == (SDL_BUTTON_LMASK | SDL_BUTTON_RMASK)) {
+            pendingClick_ = {};
+            drag_ = None;
+            togglePanic();
+            return true;
+        }
+    }
+    if (button == SDL_BUTTON_MIDDLE && controls[Controls::Middle]) {
+        drag_ = PanMap;
+        last_motion_x_ = x;
+        last_motion_y_ = y;
+        return true;
+    }
+    if (drag_ != None) return true;
 
     if (x < 129) {
         bool ctrl = false;  // Is control button pressed
@@ -682,7 +796,7 @@ bool GameplayMenu::handleMouseDown(int x, int y, int button, const int modKeys)
                 // Handle agent selection. Click on an agent changes selection
                 // to it. If control key is pressed, add or removes agent from
                 // current selection.
-                selectAgent(selEvt.agentSlot, ctrl);
+                number(selEvt.agentSlot + 1, ctrl || (controls[Controls::GroupKeys] && (modKeys & KMD_SHIFT)), true);
                 break;
             case SelectorEvent::kSelectIpa:
                 ipa_chng_.ipa_chng = selEvt.IpaType;
@@ -694,19 +808,34 @@ bool GameplayMenu::handleMouseDown(int x, int y, int button, const int modKeys)
             }
         } else if (y >= 42 + 48 && y < 42 + 48 + 10) {
             // User clicked on the select all button
-            selectAllAgents();
+            number(0, false, true);
         }
         else if (y >= 2 + 46 + 44 + 10 + 46 + 44 + 15
                  && y < 2 + 46 + 44 + 10 + 46 + 44 + 15 + 64)
         {
             // user clicked on the weapon selector
             handleClickOnWeaponSelector(x, y, button, modKeys);
-        } else if ( y > kMiniMapScreenY && button == kMouseLeftButton) {
+        } else if (y >= kMiniMapScreenY && button == kMouseLeftButton) {
+            if (controls[Controls::MiniPan]) drag_ = MiniMapDrag;
             handleClickOnMinimap(x, y);
+        } else if (y >= kMiniMapScreenY && button == kMouseRightButton && controls[Controls::MiniPan]) {
+            TilePoint pt = mm_renderer_.minimapToMapPoint(x, y - kMiniMapScreenY);
+            if (!selection_.leader()) return true;
+            pt.tz = selection_.leader()->tileZ();
+            const bool walkable = mission_->getWalkableClosestByZ(pt);
+            if (walkable) issueMove(pt, ctrl);
+            else routeFeedback(-1);
         }
     } else {
-        // User clicked on the map
-        handleClickOnMap(x, y, button, modKeys);
+        if (button == kMouseLeftButton && controls[Controls::BoxSelect]) {
+            drag_ = SelectBox;
+            dragX_ = x;
+            dragY_ = y;
+            return true;
+        }
+        // Let a second button in this input batch cancel the single click.
+        if (button == kMouseLeftButton || button == kMouseRightButton)
+            pendingClick_ = {x, y, button, modKeys};
     }
 
     return true;
@@ -770,7 +899,43 @@ void GameplayMenu::updateIPALevelMeters(int elapsed)
     }
 }
 
+void GameplayMenu::issueMove(const TilePoint &destination, bool append, bool scatter) {
+    routeFeedback(0);
+    clickMs_ = 0;
+    selection_.moveTo(mission_, destination, append, scatter);
+    needRendering();
+}
+
+bool GameplayMenu::scatterAt(Point2D point, bool append) {
+    if (selection_.size() < 2) return false;
+    // The DOS group command is triggered by hitting an own-agent sprite.
+    // Include the small gap between tightly packed agents as well.
+    PedInstance *hit = nullptr;
+    int nearest = 10000, count = 0, sumX = 0, sumY = 0;
+    for (auto *agent : selection_) {
+        if (agent->inVehicle() || !agent->isAlive()) continue;
+        auto p = projected(agent->position());
+        int dx = p.x-point.x, dy = p.y-point.y;
+        if (abs(dx) > 22 || abs(dy) > 20) continue;
+        sumX += dx; sumY += dy; ++count;
+        int distance = dx*dx + dy*dy;
+        if (distance < nearest) { hit = agent; nearest = distance; }
+    }
+    if (!hit) return false;
+    auto p = projected(hit->position());
+    const bool onAgent = abs(p.x-point.x) <= 9 && abs(p.y-point.y) <= 16;
+    if (!onAgent && !(count >= 2 && abs(sumX) <= 10*count && abs(sumY) <= 10*count))
+        return false;
+    auto center = mission_->get_map()->screenToTilePoint(point.x, point.y);
+    if (!mission_->getWalkable(center) || center.tz != hit->tileZ() ||
+        abs(center.tx-hit->tileX()) > 1 || abs(center.ty-hit->tileY()) > 1)
+        center = hit->position();
+    issueMove(center, append, true);
+    return true;
+}
+
 void GameplayMenu::handleClickOnMap(int x, int y, int button, const int modKeys) {
+    mapPixel(x, y);
     TilePoint mapPt = mission_->get_map()->screenToTilePoint(displayOriginPt_.x + x - 129,
                     displayOriginPt_.y + y);
 #ifdef _DEBUG
@@ -789,9 +954,17 @@ void GameplayMenu::handleClickOnMap(int x, int y, int button, const int modKeys)
     }
 #endif //_DEBUG
 
-    bool ctrl = (modKeys & KMD_CTRL) != 0;
+    bool ctrl = (modKeys & KMD_CTRL) != 0 ||
+        (g_Ctx.preferences.controls[Controls::GroupKeys] && (modKeys & KMD_SHIFT));
+    Point2D point = displayOriginPt_;
+    point.x += x - 129;
+    point.y += y;
     if (button == kMouseLeftButton) {
+        if ((!target_ || (target_->nature() == MapObject::kNaturePed &&
+                          static_cast<PedInstance *>(target_)->isOurAgent())) && scatterAt(point, ctrl))
+            return;
         if (target_) {
+            markClick(point, ClickKind::Order);
             switch (target_->nature()) {
             case MapObject::kNatureWeapon:
                 selection_.pickupWeapon(dynamic_cast<WeaponInstance *>(target_), ctrl);
@@ -805,14 +978,22 @@ void GameplayMenu::handleClickOnMap(int x, int y, int button, const int modKeys)
             default:
                 break;
             }
-        } else if (mission_->getWalkable(mapPt)) {
-            selection_.moveTo(mapPt, ctrl);
+        } else {
+            const bool walkable = mission_->getWalkable(mapPt);
+            if (walkable) issueMove(mapPt, ctrl);
+            else {
+                markClick(point, ClickKind::Invalid);
+                routeFeedback(-1);
+            }
         }
     } else if (button == kMouseRightButton) {
         WorldPoint aimedAtLocW;
-        if (getAimedAt(x, y, &aimedAtLocW)) {
-            isPlayerShooting_ = true;
+        const bool aimed = getAimedAt(x, y, &aimedAtLocW);
+        if (aimed) {
+            isPlayerShooting_ = !tactical_;
             selection_.shootAt(aimedAtLocW);
+            if (tactical_)
+                for (auto *agent : selection_) singleBurst_.push_back(agent);
         }
     }
 }
@@ -824,16 +1005,20 @@ void GameplayMenu::handleClickOnMap(int x, int y, int button, const int modKeys)
  * \param y minimap coordinate
  */
 void GameplayMenu::handleClickOnMinimap(int x, int y) {
+    if (!selection_.leader()) return;
     // convert minimap coordinate in map coordinate
     TilePoint pt = mm_renderer_.minimapToMapPoint(x - kMiniMapScreenX, y - kMiniMapScreenY);
     // As minimap is flat, we can't see the height. So take the Z coordinate
     // of the leader as a reference
     pt.tz = selection_.leader()->tileZ();
-    if (mission_->getWalkableClosestByZ(pt))
-    {
-        // Destination is walkable so go
-        selection_.moveTo(pt, false);
-     }
+    if (g_Ctx.preferences.controls[Controls::MiniPan]) {
+        Point2D center = projected(pt);
+        setOrigin(center.x - (g_Screen.frameWidth() - 128) / 2, center.y - 200);
+        return;
+    }
+    const bool walkable = mission_->getWalkableClosestByZ(pt);
+    if (walkable) issueMove(pt, false);
+    else routeFeedback(-1);
 }
 
 /*!
@@ -874,16 +1059,38 @@ bool GameplayMenu::getAimedAt(int x, int y, WorldPoint *pLocWToSet) {
 void GameplayMenu::stopShootingEvent()
 {
     isPlayerShooting_ = false;
-    for (SquadSelection::Iterator it = selection_.begin(); it != selection_.end(); ++it) {
-        PedInstance *pAgent = *it;
-
-        pAgent->stopShooting();
-    }
+    // The selection may have changed since the mouse button went down.
+    for (int slot = 0; slot < AgentManager::kMaxSlot; ++slot)
+        if (auto *agent = mission_->getSquad()->member(slot)) agent->stopShooting();
 }
 
 
+void GameplayMenu::dispatchMapClick() {
+    const auto click = pendingClick_;
+    pendingClick_ = {};
+    if (click.button && !paused_ && panel_ == Closed)
+        handleClickOnMap(click.x, click.y, click.button, click.mods);
+}
+
 void GameplayMenu::handleMouseUp(int x, int y, int button, const int modKeys)
 {
+    if (button == pendingClick_.button) dispatchMapClick();
+    if (button == kMouseLeftButton || button == kMouseRightButton)
+        mapButtons_ &= ~SDL_BUTTON(button);
+    if (drag_ == PanMap && button == SDL_BUTTON_MIDDLE) drag_ = None;
+    if (button == kMouseLeftButton && drag_ != None && drag_ != PanMap) {
+        const bool box = drag_ == SelectBox;
+        drag_ = None;
+        if (box && !paused_ && panel_ == Closed) {
+            if (abs(x - dragX_) + abs(y - dragY_) >= 6)
+                finishSelection(x, y, modKeys & (KMD_SHIFT | KMD_CTRL));
+            else {
+                handleMouseMotion(dragX_, dragY_, 0, modKeys);
+                handleClickOnMap(dragX_, dragY_, button, modKeys);
+            }
+            needRendering();
+        }
+    }
     ipa_chng_.ipa_chng = -1;
 
     if (button == kMouseRightButton && isPlayerShooting_) {
@@ -893,27 +1100,15 @@ void GameplayMenu::handleMouseUp(int x, int y, int button, const int modKeys)
 }
 
 bool GameplayMenu::handleUnknownKey(Key key, const int modKeys) {
+    if (controlKey(key, modKeys)) return true;
     bool change = false; /* indicator whether menu should be redrawn */
     bool consumed = true;
 
     // Pause/unpause game
     if (isLetterP(key.unicode)) {
-        if (paused_) {
-            paused_ = false;
-        } else {
-            paused_ = true;
-            std::string str_paused = getMessage("GAME_PAUSED");
-            GameFont *font_used = gameFont();
-            int txt_width = font_used->textWidth(str_paused.c_str(), false, false);
-            int txt_posx = Screen::kScreenWidth / 2 - txt_width / 2;
-            int txt_height = font_used->textHeight(false);
-            int txt_posy = Screen::kScreenHeight / 2 - txt_height / 2;
-
-            g_Screen.drawRect(txt_posx - 10, txt_posy - 5,
-                txt_width + 20, txt_height + 10);
-            gameFont()->drawText(txt_posx, txt_posy, str_paused.c_str(), 11);
-            stopShootingEvent();
-        }
+        paused_ = !paused_;
+        if (paused_) stopShootingEvent();
+        needRendering();
         return true;
     }
 
@@ -957,19 +1152,19 @@ bool GameplayMenu::handleUnknownKey(Key key, const int modKeys) {
     if (key.keyVirt == KVT_NUMPAD0) {
         /* This code is exactly the same as for clicking on "group-button"
          * as you can see above. */
-        selectAllAgents();
+        number(0, false, false);
     }
     else if (key.keyVirt == KVT_NUMPAD1) {
-        selectAgent(0, ctrl);
+        number(1, ctrl, false);
     }
     else if (key.keyVirt == KVT_NUMPAD2) {
-        selectAgent(1, ctrl);
+        number(2, ctrl, false);
     }
     else if (key.keyVirt == KVT_NUMPAD3) {
-        selectAgent(2, ctrl);
+        number(3, ctrl, false);
     }
     else if (key.keyVirt == KVT_NUMPAD4) {
-        selectAgent(3, ctrl);
+        number(4, ctrl, false);
     } else if (key.keyFunc == KFC_LEFT) { // Scroll the map to the left
         scroll_x_ = -SCROLL_STEP;
     } else if (key.keyFunc == KFC_RIGHT) { // Scroll the map to the right
@@ -1226,7 +1421,19 @@ void GameplayMenu::drawMissionHint(int elapsed) {
         }
     }
 
+    // Keep long localized objectives inside the 128-pixel sidebar.
     int width = gameFont()->textWidth(str.c_str(), false, false);
+    if (width > 124) {
+        do {
+            str.erase(str.find_last_not_of(" ", str.size()-1) + 1);
+            if (str.empty()) break;
+            size_t pos = str.size()-1;
+            while (pos && (str[pos] & 0xc0) == 0x80) --pos;
+            str.resize(pos);
+        } while (gameFont()->textWidth((str + "...").c_str(), false, false) > 124);
+        str += "...";
+        width = gameFont()->textWidth(str.c_str(), false, false);
+    }
     int x = 64 - width / 2;
     gameFont()->drawText(x, 46 + 44 + 10 + 46 + 44 + 2 - 1, str.c_str(), txtColor);
 }
@@ -1442,6 +1649,7 @@ void GameplayMenu::handleWeaponSelection(uint8 selectorIndex, bool ctrl) {
         if (pLeader->selectedWeapon() == wi) {
             // Player clicked on an already selected weapon -> deselect
             selection_.deselectWeaponOfSameCategory(wi->getClass());
+            holsterPanicWeapons();
         } else {
             selection_.selectWeaponFromLeader(selectorIndex, ctrl);
         }
@@ -1453,7 +1661,12 @@ void GameplayMenu::handleWeaponSelection(uint8 selectorIndex, bool ctrl) {
  * Method to intercept game events.
  */
 void GameplayMenu::handleGameEvent(GameEvent evt) {
-    if (evt.type == GameEvent::kAgentDied) {
+    if (evt.type == GameEvent::kAgentRouteFailed) {
+        for (int slot = 0; slot < AgentManager::kMaxSlot; ++slot) {
+            if (mission_->getSquad()->member(slot) == evt.pCtxt)
+                routeFeedback(std::max(0, blockedAgents_) | (1 << slot));
+        }
+    } else if (evt.type == GameEvent::kAgentDied) {
         // checking agents, if all are dead -> mission failed
         if (mission_->getSquad()->isAllDead()) {
             mission_->endWithStatus(Mission::kMissionStatusFailed);

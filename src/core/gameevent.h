@@ -62,7 +62,8 @@ public:
         /*! Sent when a ped cleared his selected shooting weapon.*/
         kEvtShootingWeaponDeselected,
         /*! Sent when a policeman warns a player agent.*/
-        kEvtWarnAgent
+        kEvtWarnAgent,
+        kAgentRouteFailed
     };
     //! The stream on which the event is posted
     EEventStream stream;

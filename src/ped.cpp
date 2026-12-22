@@ -579,6 +579,7 @@ void PedInstance::stopUsingWeapon() {
  * Terminate the current action of using weapon that shoots.
  */
 void PedInstance::stopShooting() {
+    for (auto *follower : persuadedSet_) follower->stopShooting();
     if (isUsingWeapon()&& pUseWeaponAction_->type() == Action::kActTypeShoot) {
         // stop shooting in case of automatic shooting
         pUseWeaponAction_->stop();
@@ -642,7 +643,7 @@ void PedInstance::setEnergyActivated(bool isActivated) {
 
 bool isOnScreen(int scrollX, int scrollY, int x, int y) {
     return x >= scrollX && y >= scrollY
-            && x < scrollX + GAME_SCREEN_WIDTH - 129
+            && x < scrollX + g_Screen.frameWidth() - 129
             && y < scrollY + GAME_SCREEN_HEIGHT;
 }
 

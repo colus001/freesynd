@@ -87,6 +87,7 @@ public:
     virtual void draw(int x, int y) = 0;
 
     const TilePoint & position()const { return pos_; }
+    void addOffs(int &x, int &y);
 
     void setPosition(int tile_x, int tile_y, int tile_z, int off_x = 0,
             int off_y = 0, int off_z = 0) {
@@ -306,7 +307,6 @@ protected:
     bool is_frame_drawn_;
     uint32 state_;
 
-    void addOffs(int &x, int &y);
 };
 
 /*!
@@ -498,6 +498,7 @@ public:
     bool isMoving() { return speed_ != 0 || !dest_path_.empty();}
     //! Returns true if object currently has a destination point (ie it's arrived)
     bool hasDestination() { return !dest_path_.empty(); }
+    const std::list<TilePoint> &movementPath() const { return dest_path_; }
 
     FreeWay hold_on_;
 

@@ -26,6 +26,7 @@
 
 #include "common.h"
 #include "screen.h"
+#include <algorithm>
 #include "utils/file.h"
 
 const int Screen::kScreenWidth = 640;
@@ -43,7 +44,31 @@ Screen::Screen(int width, int height)
     assert(width_ > 0);
     assert(height_ > 0);
 
-    pixels_ = new uint8[width_ * height_];
+    pixels_ = new uint8[4 * std::max(width_, kMaxFrameWidth) * height_];
+}
+
+// Render the map once at twice the normal extent. The panel is painted
+// afterwards at its original size. Forward sampling is safe in place.
+void Screen::beginOverview() {
+    width_ = 128 + (width_ - 128) * 2;
+    height_ *= 2;
+}
+
+void Screen::finishOverview() {
+    const int stride = width_;
+    width_ = 128 + (stride - 128) / 2;
+    height_ /= 2;
+    for (int y = 0; y < height_; ++y) {
+        auto *dst = pixels_ + y * width_ + 128;
+        const auto *src = pixels_ + 2 * y * stride + 128;
+        for (int x = 0; x < width_ - 128; ++x) dst[x] = src[2*x];
+    }
+}
+
+void Screen::setFrameWidth(int width) {
+    assert(width >= GAME_SCREEN_WIDTH && width <= kMaxFrameWidth);
+    width_ = width;
+    clear();
 }
 
 Screen::~Screen()
@@ -319,7 +344,7 @@ void Screen::drawLine(int x1, int y1, int x2, int y2, uint8 color,
     dx = sx * dx + 1;
     dy = sy * dy + 1;
     pixx = 1;
-    pixy = GAME_SCREEN_WIDTH;
+    pixy = width_;
     pixel = pixels_ + pixx * (int) x1 + pixy * (int) y1;
     pixx *= sx;
     pixy *= sy;

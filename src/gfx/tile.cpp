@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
+#include <algorithm>
 
 #include "tile.h"
 #include "gfx/screen.h"
@@ -42,6 +43,20 @@ Tile::Tile(uint8 id_set, uint8 *tile_Data, bool not_alpha, EType type_set)
 Tile::~Tile()
 {
     delete[] a_pixels_;
+}
+
+// Tile-local coordinates. Ignore transparent corners and the ground
+// immediately under the agent's boots. Tile data is stored bottom-up.
+bool Tile::coversAgent(int footX, int footY) const {
+    const int left = std::max(0, footX - 7);
+    const int right = std::min(TILE_WIDTH, footX + 8);
+    if (left >= right) return false;
+    for (int y = std::max(0, footY - 30); y < std::min(TILE_HEIGHT, footY - 2); ++y) {
+        const auto *row = a_pixels_ + (TILE_HEIGHT - 1 - y) * TILE_WIDTH;
+        for (int x = left; x < right; ++x)
+            if (row[x] != 255) return true;
+    }
+    return false;
 }
 
 bool Tile::drawTo(uint8 * screen, int swidth, int sheight, int x, int y, bool translucent)
@@ -81,7 +96,7 @@ bool Tile::drawTo(uint8 * screen, int swidth, int sheight, int x, int y, bool tr
 
 bool Tile::drawToScreen(int x, int y, bool translucent)
 {
-    return drawTo((uint8*) g_Screen.pixels(), g_Screen.gameScreenWidth(), g_Screen.gameScreenHeight(), x, y, translucent);
+    return drawTo((uint8*) g_Screen.pixels(), g_Screen.frameWidth(), g_Screen.frameHeight(), x, y, translucent);
 }
 
 uint8 Tile::getWalkData() {

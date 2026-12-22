@@ -957,21 +957,13 @@ bool Door::animate(int elapsed, Mission *obj)
     int z = tileZ();
     MapObject::ObjectNature aNature;
     int si;
-    char inc_rel = 0, rel_inc = 0;
-    char *i = 0, *j = 0;
+    int inc_rel = 0, rel_inc = 0;
+    int *i = orientation_ == kStaticOrientation1 ? &rel_inc : &inc_rel;
     bool found = false;
 
     bool changed = MapObject::animate(elapsed);
     switch(state_) {
         case Static::sttdoor_Open:
-            if (orientation_ == kStaticOrientation1) {
-                i = &rel_inc;
-                j = &inc_rel;
-            } else if (orientation_ == kStaticOrientation2) {
-                i = &inc_rel;
-                j = &rel_inc;
-            }
-            assert(i != 0 && j != 0);
             for(*i = 0; *i < 2; *i += 1) {
                 aNature = MapObject::kNaturePed; si = 0;
                 do {
@@ -991,14 +983,6 @@ bool Door::animate(int elapsed, Mission *obj)
             }
             break;
         case Static::sttdoor_Closed:
-            if (orientation_ == kStaticOrientation1) {
-                i = &rel_inc;
-                j = &inc_rel;
-            } else if (orientation_ == kStaticOrientation2) {
-                i = &inc_rel;
-                j = &rel_inc;
-            }
-            assert(i != 0 && j != 0);
             *i = 1;
             aNature = MapObject::kNaturePed; si = 0;
             do {
@@ -1100,28 +1084,24 @@ bool LargeDoor::animate(int elapsed, Mission *obj)
     int z = tileZ();
     MapObject::ObjectNature aNature;
     int si;
-    char inc_rel = 0, rel_inc = 0;
-    char *i = 0, *j = 0;
+    // The search extends two tiles in both directions. Plain char is
+    // unsigned on Linux ARM, which skips loops beginning at -1 or -2.
+    int inc_rel = 0, rel_inc = 0;
+    const bool firstAxis = orientation_ == kStaticOrientation1;
+    int *i = firstAxis ? &rel_inc : &inc_rel;
+    int *j = firstAxis ? &inc_rel : &rel_inc;
     bool found = false;
     std::vector<PedInstance *> found_peds;
     found_peds.reserve(256);
     std::vector<PedInstance *> found_peds_mid;
     found_peds_mid.reserve(256);
-    char sign;
+    const int sign = firstAxis ? 1 : -1;
     int set_wayFree = 0;
 
     bool changed = MapObject::animate(elapsed);
     uint32 cur_state = state_;
     switch(state_) {
         case Static::sttdoor_Open:
-            if (orientation_ == kStaticOrientation1) {
-                i = &rel_inc;
-                j = &inc_rel;
-            } else if (orientation_ == kStaticOrientation2) {
-                i = &inc_rel;
-                j = &rel_inc;
-            }
-            assert(i != 0 && j != 0);
             *j = -1;
             for(*i = -2; *i < 3; (*i)++) {
                 aNature = MapObject::kNatureVehicle; si = 0;
@@ -1243,16 +1223,6 @@ bool LargeDoor::animate(int elapsed, Mission *obj)
             }
             break;
         case Static::sttdoor_Closed:
-            if (orientation_ == kStaticOrientation1) {
-                i = &rel_inc;
-                j = &inc_rel;
-                sign = 1;
-            } else if (orientation_ == kStaticOrientation2) {
-                i = &inc_rel;
-                j = &rel_inc;
-                sign = -1;
-            }
-            assert(i != 0 && j != 0);
             *j = -1 * sign;
             *i = -2;
             aNature = MapObject::kNatureVehicle; si = 0;
@@ -1344,16 +1314,6 @@ bool LargeDoor::animate(int elapsed, Mission *obj)
                 state_ = Static::sttdoor_Open;
                 setExcludedFromBlockers(true);
             }
-            if (orientation_ == kStaticOrientation1) {
-                i = &rel_inc;
-                j = &inc_rel;
-                sign = 1;
-            } else if (orientation_ == kStaticOrientation2) {
-                i = &inc_rel;
-                j = &rel_inc;
-                sign = -1;
-            }
-            assert(i != 0 && j != 0);
             *j = -1 * sign;
             *i = -2;
             set_wayFree = state_ == Static::sttdoor_Opening ? 1 : 2;

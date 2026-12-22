@@ -28,6 +28,7 @@
 #include <assert.h>
 
 #include "menus/menumanager.h"
+#include "app.h"
 #include "appcontext.h"
 #include "system.h"
 #include "utils/configfile.h"
@@ -38,7 +39,7 @@
 #include "sound/soundmanager.h"
 
 MenuManager::MenuManager(MenuFactory *pFactory, SoundManager *pGameSounds): 
-    dirtyList_(g_Screen.gameScreenWidth(), g_Screen.gameScreenHeight()),
+    dirtyList_(Screen::kMaxFrameWidth, g_Screen.gameScreenHeight()),
     menuSprites_(), fonts_()
 {
     pFactory_ = pFactory;
@@ -276,7 +277,7 @@ void MenuManager::showMenu(Menu *pMenu) {
     pMenu->mouseMotionEvent(x, y, state, KMD_NONE);
 
     // Adds a dirty rect to force menu rendering
-    addRect(0, 0, g_Screen.gameScreenWidth(), g_Screen.gameScreenHeight());
+    addRect(0, 0, g_Screen.frameWidth(), g_Screen.gameScreenHeight());
 
     // reopen the event processing
     drop_events_ = false;
@@ -349,9 +350,14 @@ void MenuManager::handleEvents() {
     FS_Event evt;
     while(g_System.pumpEvents(&evt)) {
         switch(evt.type) {
-        case EVT_QUIT:
-            gotoMenu(Menu::kMenuIdLogout);
+        case EVT_FOCUS_LOST:
+            mouseup_was_ = true;
+            if (current_) current_->handleFocusLost();
             break;
+        case EVT_QUIT:
+            // A window close must also work while a transition owns input.
+            g_App.quit();
+            return;
         case EVT_MSE_MOTION:
             if (current_ && !drop_events_)
                 current_->mouseMotionEvent(evt.motion.x, evt.motion.y, evt.motion.state, evt.motion.keyMods);

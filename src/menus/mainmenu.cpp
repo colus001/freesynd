@@ -49,6 +49,11 @@ MainMenu::MainMenu(MenuManager * m):Menu(m, fs_game_menus::kMenuIdMain, fs_game_
     registerHotKey(KFC_F4, resetButId_);
     quitButId_ = addOption(left, 266, 501-left, 25, "#MAIN_QUIT", size, MENU_NO_MENU, true, false);
     registerHotKey(KFC_F5, quitButId_);
+    if (g_Ctx.preferences.controls[Controls::Autosave] && g_App.latestSave() >= 0) {
+        continueId_ = addOption(172, 314, 296, 26, korean ? "이어하기" : "CONTINUE",
+                                FontManager::SIZE_2, MENU_NO_MENU);
+        registerHotKey(KFC_RETURN, continueId_);
+    }
 }
 
 void MainMenu::handleShow()
@@ -63,8 +68,17 @@ void MainMenu::handleLeave() {
     g_System.hideCursor();
 }
 
+bool MainMenu::handleUnknownKey(Key key, int mods) {
+    return g_App.campaignShortcut(key, mods);
+}
+
 void MainMenu::handleAction(const int actionId, void *ctx, const int modKeys)
 {
+    if (actionId == continueId_) {
+        int slot = g_App.latestSave();
+        if (slot >= 0 && g_App.loadGameFromFile(slot)) menu_manager_->gotoMenu(fs_game_menus::kMenuIdMap);
+        return;
+    }
     if (actionId == resetButId_)
         g_App.reset();
     if (actionId == quitButId_)

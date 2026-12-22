@@ -2,6 +2,43 @@
 #include "app.h"
 #include "installation.h"
 #include "utils/configfile.h"
+#include <SDL_syswm.h>
+#include "smoke_check.h"
+
+void syncMacGameWindow(SDL_Window *window);
+void checkMacFullscreen(SDL_Window *window) {
+    SDL_SysWMinfo info{};
+    SDL_VERSION(&info.version);
+    assert(SDL_GetWindowWMInfo(window, &info));
+    NSWindow *native = info.info.cocoa.window;
+    if (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) {
+        const bool expectedSpace = SDL_GetHintBoolean(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, SDL_TRUE);
+        assert(bool(native.styleMask & NSWindowStyleMaskFullScreen) == expectedSpace);
+        assert(SDL_SetWindowFullscreen(window, 0) == 0);
+        syncMacGameWindow(window);
+    }
+    assert(native.styleMask & NSWindowStyleMaskTitled);
+    bool spaces = SDL_GetHintBoolean(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, SDL_TRUE);
+    if (spaces) {
+        const int result = SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+        if (result != 0) std::fprintf(stderr, "Native fullscreen: %s\n", SDL_GetError());
+        assert(result == 0);
+        assert(native.styleMask & NSWindowStyleMaskFullScreen);
+    } else {
+        NSButton *zoom = [native standardWindowButton:NSWindowZoomButton];
+        [zoom performClick:nil];
+        assert(NSApp.presentationOptions & NSApplicationPresentationHideMenuBar);
+        assert(NSApp.presentationOptions & NSApplicationPresentationHideDock);
+        assert(!(native.styleMask & (NSWindowStyleMaskTitled | NSWindowStyleMaskFullScreen)));
+    }
+    assert(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN);
+    assert(SDL_GetWindowMouseRect(window) == nullptr);
+    assert(SDL_SetWindowFullscreen(window, 0) == 0);
+    syncMacGameWindow(window);
+    assert(!(native.styleMask & NSWindowStyleMaskFullScreen));
+    if (!spaces) assert(NSApp.presentationOptions == NSApplicationPresentationDefault);
+    assert(native.styleMask & NSWindowStyleMaskTitled);
+}
 
 // Use a timer inside the modal loop, so no Accessibility permission or
 // operating-system synthetic keyboard/mouse events are needed.
