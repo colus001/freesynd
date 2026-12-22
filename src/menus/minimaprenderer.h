@@ -189,6 +189,7 @@ class GamePlayMinimapRenderer : public MinimapRenderer, GameEventListener {
     void drawWeapons(uint8 * a_minimap);
     //! Draw visible peds
     void drawPedestrians(uint8 * a_minimap);
+    void drawEnemyArrows(uint8 *pixels);
     /*!
      * Returns true if coords is visible on the map
      * \param tx tile coord in world coord.

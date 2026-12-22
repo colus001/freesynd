@@ -37,6 +37,8 @@ public:
     void handleAction(const int actionId, void *ctx, const int modKeys);
 
 protected:
+    int continueId_ = -1;
+    bool handleUnknownKey(Key key, int mods) override;
     /*! Id of the reset button.*/
     int resetButId_;
     /*! Id of the quit button.*/

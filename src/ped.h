@@ -294,6 +294,7 @@ public:
     MovementAction * altAction() { return altAction_; }
     //! Removes all ped's actions : current + scripted
     void destroyAllActions(bool includeScripted = true);
+    void stopMovement();
     //! Removes ped's action of using weapon
     void destroyUseWeaponAction();
     //! Execute the current action if any
@@ -322,7 +323,7 @@ public:
     //! Return true if ped can use a weapon
     bool canAddUseWeaponAction(WeaponInstance *pWeapon = NULL);
     //! Adds action to shoot somewhere
-    uint8 addActionShootAt(const WorldPoint &aimedPt);
+    uint8 addActionShootAt(const WorldPoint &aimedPt, PedInstance *npcTarget = nullptr);
     //! Adds action to use medikit
     void addActionUseMedikit(WeaponInstance *pMedikit);
     //! Adds action to use Energy Shield
@@ -688,6 +689,7 @@ protected:
     Behaviour behaviour_;
     /*! Current action*/
     MovementAction *currentAction_;
+    int trafficCheckMs_ = 0;
     /*!
      * Default and Alternative actions define the behaviour of non player controlled peds.
      * Default actions come from a mission file and alternative actions are used by ped

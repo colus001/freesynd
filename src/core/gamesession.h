@@ -100,6 +100,7 @@ public:
     static const int HOUR_DELAY;
     /*! Total number of missions. */
     static const int NB_MISSION;
+    static bool isRevoltMission(int mission);
 
     GameSession();
     ~GameSession();

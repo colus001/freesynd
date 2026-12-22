@@ -98,6 +98,11 @@ void BriefMenu::updateClock() {
 
     // update money
     getStatic(txtMoneyId_)->setTextFormated("%d", g_Session.getMoney());
+    const auto &block = g_Session.getSelectedBlock();
+    getOption(infosButId_)->setWidgetEnabled(block.infoLevel < p_briefing_->nb_infos() &&
+        g_Session.canAfford(p_briefing_->infoCost(block.infoLevel)));
+    getOption(enhButId_)->setWidgetEnabled(block.enhanceLevel < p_briefing_->nb_enhts() &&
+        g_Session.canAfford(p_briefing_->enhanceCost(block.enhanceLevel)));
 }
 
 /*!
@@ -148,7 +153,6 @@ void BriefMenu::handleShow() {
     if (g_Session.getSelectedBlock().infoLevel < p_briefing_->nb_infos()) {
         getStatic(txtInfoId_)->setTextFormated("%d",
             p_briefing_->infoCost(g_Session.getSelectedBlock().infoLevel));
-        getOption(infosButId_)->setWidgetEnabled(true);
     } else {
         getStatic(txtInfoId_)->setText("");
         getOption(infosButId_)->setWidgetEnabled(false);
@@ -158,7 +162,6 @@ void BriefMenu::handleShow() {
     if (enh_lvl < p_briefing_->nb_enhts()) {
         getStatic(txtEnhId_)->setTextFormated("%d",
             p_briefing_->enhanceCost(enh_lvl));
-        getOption(enhButId_)->setWidgetEnabled(true);
     } else {
         getStatic(txtEnhId_)->setText("");
         getOption(enhButId_)->setWidgetEnabled(false);
@@ -339,11 +342,12 @@ void BriefMenu::handleLeave() {
 void BriefMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
     if (actionId == infosButId_) {
         // Buy some informations
-        if (g_Session.getSelectedBlock().infoLevel < p_briefing_->nb_infos()) {
+        if (g_Session.getSelectedBlock().infoLevel < p_briefing_->nb_infos() &&
+            g_Session.canAfford(p_briefing_->infoCost(g_Session.getSelectedBlock().infoLevel))) {
             g_Session.decreaseMoney(p_briefing_->infoCost(g_Session.getSelectedBlock().infoLevel));
             g_Session.getSelectedBlock().infoLevel += 1;
 
-            getStatic(txtMoneyId_)->setTextFormated("%d", g_Session.getMoney());
+            updateClock();
             if (g_Session.getSelectedBlock().infoLevel < p_briefing_->nb_infos()) {
                 getStatic(txtInfoId_)->setTextFormated("%d",
                     p_briefing_->infoCost(g_Session.getSelectedBlock().infoLevel));
@@ -357,7 +361,8 @@ void BriefMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
 
     if (actionId == enhButId_) {
         // Buy some map enhancement
-        if (g_Session.getSelectedBlock().enhanceLevel < p_briefing_->nb_enhts()) {
+        if (g_Session.getSelectedBlock().enhanceLevel < p_briefing_->nb_enhts() &&
+            g_Session.canAfford(p_briefing_->enhanceCost(g_Session.getSelectedBlock().enhanceLevel))) {
             g_Session.decreaseMoney(p_briefing_->enhanceCost(g_Session.getSelectedBlock().enhanceLevel));
             g_Session.getSelectedBlock().enhanceLevel += 1;
             // zoom in the minimap
@@ -368,7 +373,7 @@ void BriefMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
             }
             redrawMiniMap();
 
-            getStatic(txtMoneyId_)->setTextFormated("%d", g_Session.getMoney());
+            updateClock();
             if (g_Session.getSelectedBlock().enhanceLevel < p_briefing_->nb_enhts()) {
                 getStatic(txtEnhId_)->setTextFormated("%d",
                     p_briefing_->enhanceCost(g_Session.getSelectedBlock().enhanceLevel));

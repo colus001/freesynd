@@ -63,6 +63,13 @@ void PedInstance::addMovementAction(MovementAction *pActionToAdd, bool appendAct
     }
 }
 
+void PedInstance::stopMovement() {
+    // Respect non-interruptible actions, including hit and death animations.
+    if (currentAction_ && !currentAction_->suspend(this)) return;
+    destroyAllActions(false);
+    clearDestination();
+}
+
 /*!
  * Adds the given action to the list of actions which source is default.
  * \param pToAdd MovementAction* Action to add
@@ -334,7 +341,7 @@ void PedInstance::insertHitAction(fs_dmg::DamageToInflict &d) {
  * \return kShootActionNotAdded if no action (see canAddUseWeaponAction()),
  *
  */
-uint8 PedInstance::addActionShootAt(const WorldPoint &aimedLocW) {
+uint8 PedInstance::addActionShootAt(const WorldPoint &aimedLocW, PedInstance *npcTarget) {
     if (canAddUseWeaponAction()) {
         uint8 res;
         // adds precision to the shoot
@@ -343,7 +350,7 @@ uint8 PedInstance::addActionShootAt(const WorldPoint &aimedLocW) {
         adjustAimedPtWithRangeAndAccuracy(pWeapon->getClass(), &adjAimedLocW);
 
         if (pWeapon->getClass()->isAutomatic()) {
-            pUseWeaponAction_ = new AutomaticShootAction(adjAimedLocW, pWeapon);
+            pUseWeaponAction_ = new AutomaticShootAction(adjAimedLocW, pWeapon, npcTarget);
             res = ShootAction::kShootActionAutomaticShoot;
         } else {
             pUseWeaponAction_ = new ShootAction(adjAimedLocW, pWeapon);
@@ -353,7 +360,7 @@ uint8 PedInstance::addActionShootAt(const WorldPoint &aimedLocW) {
         // notify persuadeds to shoot
         for (std::set <PedInstance *>::iterator it =  persuadedSet_.begin();
                 it != persuadedSet_.end(); it++) {
-                    (*it)->addActionShootAt(aimedLocW);
+                    (*it)->addActionShootAt(aimedLocW, npcTarget);
         }
 
         return res;

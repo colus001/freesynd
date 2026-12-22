@@ -89,6 +89,12 @@ int g_syndicate_color_id[7];
 const int GameSession::HOUR_DELAY = 4000;
 const int GameSession::NB_MISSION = 50;
 
+bool GameSession::isRevoltMission(int mission) {
+    constexpr int missions[] = {5,8,14,16,17,21,23,24,26,29,30,32,34,36,37,39,42,44,46,47,49};
+    for (int id : missions) if (id == mission) return true;
+    return false;
+}
+
 // Both DOS campaigns use the same directed links. Only controlled,
 // non-rebelling territories open adjacent missions.
 void GameSession::refreshAvailableMissions() {
@@ -174,11 +180,8 @@ bool GameSession::reset() {
     selected_blck_ = 9;
     if (File::isRevolt()) {
         selected_blck_ = 0;
-        const int missions[] = {5,8,14,16,17,21,23,24,26,29,30,32,34,36,37,39,42,44,46,47,49};
         for (Block &block : g_Blocks) {
-            block.status = BLK_FINISHED;
-            for (int id : missions)
-                if (id == block.mis_id) block.status = BLK_UNAVAIL;
+            block.status = isRevoltMission(block.mis_id) ? BLK_UNAVAIL : BLK_FINISHED;
             if (block.status == BLK_FINISHED) block.syndicate_owner = 0;
         }
     }

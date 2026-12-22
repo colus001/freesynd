@@ -42,6 +42,7 @@ public:
     void open_to_overwrite(const char *path);
 
     operator bool() const;
+    bool finishWrite() { f_.close(); return f_.good(); }
     bool operator !() const;
     bool big_endian() const; // defaults to true
     void set_big_endian(bool value); // false sets little-endian

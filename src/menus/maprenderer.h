@@ -149,11 +149,12 @@ public:
 
     void init(Mission *pMission, SquadSelection *pSelection);
 
-    void render(const Point2D &worldPos);
+    void render(const Point2D &worldPos, bool markers = false);
     void updateOccupiedRoofs();
     bool isCutaway(int x, int y, int z) const;
 
 private:
+    bool markers_ = false;
     /**
      * Return a integer which is a hash for identifying easily
      * a tile instead of use the 3 usual coordinates.
@@ -183,6 +184,8 @@ private:
     std::vector<int> roofIds_;
     // Lowest occupied level beneath each roof, or maxZ if unoccupied.
     std::vector<int> roofCutoff_;
+    // Only agents already painted can be obscured by the next tile.
+    std::vector<Point2D> drawnAgents_;
 
     Pool<ObjectToDraw> pool_;
     /*! This map contains for each tile the list of objects to draw.*/

@@ -1,9 +1,47 @@
 #import <Cocoa/Cocoa.h>
+#include <SDL_syswm.h>
+#include <SDL_hints.h>
 #include <future>
 #include "installation.h"
 #include "utils/configfile.h"
 
 using namespace opensynd;
+
+// The green button normally zooms a resizable SDL window, leaving the
+// title bar in place. Use the same desktop fullscreen as the game keys.
+@interface GameWindowButtons : NSObject
++ (void)toggleGameScreen:(NSButton *)sender;
+@end
+
+void syncMacGameWindow(SDL_Window *window) {
+    // AppKit manages presentation and the green button in native Spaces.
+    if (SDL_GetHintBoolean(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, SDL_TRUE)) return;
+    SDL_SysWMinfo info{};
+    SDL_VERSION(&info.version);
+    if (!SDL_GetWindowWMInfo(window, &info)) return;
+    NSWindow *native = info.info.cocoa.window;
+    const bool full = SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN;
+    if (!full) {
+        NSButton *zoom = [native standardWindowButton:NSWindowZoomButton];
+        zoom.tag = SDL_GetWindowID(window);
+        zoom.target = GameWindowButtons.class;
+        zoom.action = @selector(toggleGameScreen:);
+    }
+    // SDL's auto-hide still reveals the menu bar during top-edge scrolling.
+    const NSApplicationPresentationOptions options = full && !native.miniaturized
+        ? NSApplicationPresentationHideDock | NSApplicationPresentationHideMenuBar
+        : NSApplicationPresentationDefault;
+    if (NSApp.presentationOptions != options) NSApp.presentationOptions = options;
+}
+
+@implementation GameWindowButtons
++ (void)toggleGameScreen:(NSButton *)sender {
+    SDL_Window *window = SDL_GetWindowFromID((Uint32)sender.tag);
+    if (!window) return;
+    SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+    syncMacGameWindow(window);
+}
+@end
 
 static NSColor *color(unsigned rgb) {
     return [NSColor colorWithSRGBRed:((rgb >> 16) & 255) / 255.0

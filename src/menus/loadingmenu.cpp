@@ -30,6 +30,7 @@
 #include "loadingmenu.h"
 #include "gfx/screen.h"
 #include "mission.h"
+#include "app.h"
 #include "core/gamecontroller.h"
 #include "core/gamesession.h"
 #include "menus/menumanager.h"
@@ -46,6 +47,10 @@ LoadingMenu::LoadingMenu(MenuManager * m):Menu(m, fs_game_menus::kMenuIdLoading,
 void LoadingMenu::handleTick(int elapsed)
 {
     if (do_load_) {
+        if (!g_App.prepareMission()) {
+            menu_manager_->gotoMenu(fs_game_menus::kMenuIdMain);
+            return;
+        }
         // Loads mission
         int id = g_Session.getSelectedBlock().mis_id;
         Mission *pMission = g_gameCtrl.missions().loadMission(id);

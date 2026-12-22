@@ -22,6 +22,8 @@
 
 #include "app.h"
 #include <algorithm>
+#include <cmath>
+#include <vector>
 #include "menus/minimaprenderer.h"
 #include "core/missionbriefing.h"
 #include "mission.h"
@@ -498,8 +500,58 @@ void GamePlayMinimapRenderer::render(uint16 screen_x, uint16 screen_y) {
             (j + offset_y_) * pixpertile_ * mm_layer_size + pixpertile_ + offset_x_, kMiniMapSizePx);
     }
 
+    if (g_Ctx.preferences.controls[Controls::EnemyArrows])
+        drawEnemyArrows(minimap_final_layer);
+
     // Draw the minimap on the screen
     g_Screen.blit(screen_x, screen_y, kMiniMapSizePx, kMiniMapSizePx, minimap_final_layer);
+}
+
+void GamePlayMinimapRenderer::drawEnemyArrows(uint8 *pixels) {
+    // Work in the cropped minimap, not the isometric main view. The leader
+    // can be off-centre near the map boundary, and the scanner changes scale.
+    constexpr int inset = 6;
+    const int farEdge = kMiniMapSizePx - 1 - inset;
+    const int last = kMiniMapSizePx - 1;
+    const int leaderX = std::clamp(cross_x_ - pixpertile_ - offset_x_, 0, last);
+    const int leaderY = std::clamp(cross_y_ - pixpertile_ - offset_y_, 0, last);
+    std::vector<Point2D> drawn;
+    for (size_t i = 0; i < p_mission_->numPeds(); ++i) {
+        auto *ped = p_mission_->ped(i);
+        if (ped->type() != PedInstance::kPedTypeAgent || ped->isOurAgent() ||
+            ped->isDead() || ped->isPersuaded() || ped->inVehicle() || ped->map() == -1)
+            continue;
+        const int x = mapToMiniMapX(ped->tileX(), ped->offX()) - offset_x_;
+        const int y = mapToMiniMapY(ped->tileY(), ped->offY()) - offset_y_;
+        if (x >= 0 && x < kMiniMapSizePx && y >= 0 && y < kMiniMapSizePx) continue;
+
+        // Intersect the actual border before insetting the icon, so a leader
+        // standing near one edge can still point along it toward another.
+        const double dx = x - leaderX, dy = y - leaderY;
+        const double tx = dx ? ((dx > 0 ? last : 0) - leaderX) / dx : 1;
+        const double ty = dy ? ((dy > 0 ? last : 0) - leaderY) / dy : 1;
+        const double t = std::min(tx, ty);
+        int cx = std::clamp(leaderX + int(std::round(t * dx)), inset, farEdge);
+        int cy = std::clamp(leaderY + int(std::round(t * dy)), inset, farEdge);
+        if (std::any_of(drawn.begin(), drawn.end(), [&](Point2D p) {
+            return std::abs(cx - p.x) <= 11 && std::abs(cy - p.y) <= 11;
+        })) continue;
+        drawn.push_back({cx, cy});
+
+        // A bright triangle with a dark outline for both light and dark tiles.
+        const double length = std::hypot(dx, dy);
+        const double ux = dx / length, uy = dy / length;
+        for (int j = -inset; j <= inset; ++j) {
+            for (int k = -inset; k <= inset; ++k) {
+                double forward = ux * k + uy * j;
+                double side = std::abs(uy * k - ux * j);
+                if (forward < -4 || forward + 2 * side > 6) continue;
+                pixels[(cy + j) * kMiniMapSizePx + cx + k] =
+                    forward >= -3 && forward + 2 * side <= 4 ?
+                    fs_cmn::kColorLightRed : fs_cmn::kColorBlack;
+            }
+        }
+    }
 }
 
 void GamePlayMinimapRenderer::drawVehicles(uint8 *a_minimap) {

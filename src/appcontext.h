@@ -32,9 +32,34 @@
 #include "utils/configfile.h"
 #include <array>
 
+struct Controls {
+    enum Setting {
+        Tactical, Speed, Shortcuts, DoubleTap, PauseMenu, Confirm,
+        Pan, KeyboardRate, EdgeRate, Margin, Boost, TapMs,
+        MiniPan, BoxSelect, Paths, Health, Highlight, Autosave,
+        Equipment, Reports, Quick, Zoom, Middle, GroupKeys,
+        EnemyArrows, Widescreen, Routing, ClickMarker,
+        Count
+    };
+    enum Binding { Previous, Next, Heal, Shield, Stop, Holster, Panic, KeyCount };
+    std::array<int, Count> options = {0,0,0,0,0,0, 0,100,100,12,2,300, 0,0,0,0,0,0};
+    std::string keys = "qehgxzr";
+    int operator[](Setting id) const { return options[id]; }
+    void preset(bool modern);
+    void adjust(int id, int direction);
+    void read(const ConfigFile &conf);
+    void write(ConfigFile &conf) const;
+    bool bind(int id, int key);
+};
+
 struct Preferences {
+    Controls controls;
+    bool integerScale = false;
+    enum Display { Windowed, Native, Borderless };
+    enum Visibility { Original, Fade, Hide };
+    int startup = Windowed, foreground = Original;
     enum Row { Music, Effects, Interface, Transition, Intro, Cutaway, Count };
-    std::array<int, Count> value = {50, 70, 20, 2, 0, 1};
+    std::array<int, Count> value = {50, 70, 20, 2, 0, Original};
     void read(const ConfigFile &conf);
     void write(ConfigFile &conf) const;
     void adjust(int row, int direction);

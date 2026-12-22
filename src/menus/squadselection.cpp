@@ -25,6 +25,11 @@
 #include "model/vehicle.h"
 #include "core/gameevent.h"
 #include "mission.h"
+#include "appcontext.h"
+#include "pathsurfaces.h"
+#include <algorithm>
+#include <array>
+#include <limits>
 
 
 /*!
@@ -87,6 +92,7 @@ bool SquadSelection::selectAgent(size_t agentNo, bool addToGroup) {
         // saves the current selection to check if it changes
         size_t oldSelection = selected_agents_;
         if (addToGroup) {
+            if (size() == 1 && isAgentSelected(agentNo)) return false;
             // Add/remove to the group
             selected_agents_ ^= 1 << agentNo;
             // check if leader was deselected
@@ -152,7 +158,7 @@ void SquadSelection::checkLeader(size_t agentNo) {
         // The leader has been deselected
         // find another leader among the remaining selection
         for (size_t i = AgentManager::kSlot1; i < AgentManager::kMaxSlot; i++) {
-            if (isAgentSelectable(i) && leader_ != i) {
+            if (isAgentSelected(i) && isAgentSelectable(i) && leader_ != i) {
                 leader_ = i;
                 break;
             }
@@ -284,13 +290,15 @@ void SquadSelection::enterOrLeaveVehicle(Vehicle *pVehicle, bool addAction) {
  * \param addAction True to add the action at the end of the list of action,
  * false to set as the only action.
  */
-void SquadSelection::moveTo(TilePoint &mapPt, bool addAction) {
-    int i=0;
-    for (SquadSelection::Iterator it = begin(); it != end(); ++it, i++)
-    {
-        PedInstance *pAgent = *it;
+void SquadSelection::moveTo(Mission *mission, const TilePoint &mapPt, bool addAction, bool scatter) {
+    std::vector<PedInstance *> walkers;
+    std::vector<int> slots;
+    for (size_t slot = 0; slot < AgentManager::kMaxSlot; ++slot) {
+        if (!isAgentSelected(slot)) continue;
+        auto *pAgent = pSquad_->member(slot);
         Vehicle *pVehicle = pAgent->inVehicle();
         if (pVehicle) {
+            if (scatter) continue;
             if (pVehicle->isCar()) {
                 // Agent is in drivable vehicle
                 GenericCar *pCar = dynamic_cast<GenericCar *>(pVehicle);
@@ -311,15 +319,102 @@ void SquadSelection::moveTo(TilePoint &mapPt, bool addAction) {
                 }
             }
         } else {
-            TilePoint tmpPosT = mapPt;
-
-            if (size() > 1) {
-                pSquad_->getPositionInSquadFormation(i, &tmpPosT);
-            }
-
-            pAgent->addActionWalk(tmpPosT, addAction);
+            walkers.push_back(pAgent);
+            slots.push_back(slot);
         }
-    } // end of for
+    }
+    const int count = walkers.size();
+    if (!count) return;
+    if (count == 1 && !scatter) {
+        walkers.front()->addActionWalk(mapPt, addAction);
+        return;
+    }
+    if (mapPt.tx < 0 || mapPt.tx >= mission->mmax_x_ ||
+        mapPt.ty < 0 || mapPt.ty >= mission->mmax_y_ ||
+        mapPt.tz < 0 || mapPt.tz >= mission->mmax_z_) return;
+
+    // Only use positions connected to the clicked floor. A walkable tile
+    // across a wall or on the roof is not a suitable formation slot.
+    std::vector<TilePoint> nearby{mapPt};
+    const int radius = scatter ? 2 : 1;
+    constexpr int dx[] = {0,1,1,1,0,-1,-1,-1};
+    constexpr int dy[] = {1,1,0,-1,-1,-1,0,1};
+    for (size_t n = 0; n < nearby.size(); ++n) {
+        const auto p = nearby[n];
+        const int index = p.tx + p.ty*mission->mmax_x_ + p.tz*mission->mmax_m_xy;
+        for (int d = 0; d < 8; ++d) {
+            if (!(mission->mdpoints_[index].dirm & (1 << d))) continue;
+            int x = p.tx + dx[d], y = p.ty + dy[d];
+            if (x < 0 || x >= mission->mmax_x_ || y < 0 || y >= mission->mmax_y_ ||
+                abs(x-mapPt.tx) > radius || abs(y-mapPt.ty) > radius) continue;
+            if (std::any_of(nearby.begin(), nearby.end(), [=](const TilePoint &q) {
+                return q.tx == x && q.ty == y;
+            })) continue;
+            if (mission->mdpoints_[index + dx[d] + dy[d]*mission->mmax_x_].bfNodeDesc & m_fdWalkable)
+                nearby.emplace_back(x, y, p.tz);
+        }
+    }
+    const bool centered = !scatter && g_Ctx.preferences.controls[Controls::Routing];
+    std::vector<TilePoint> goals;
+    for (int i = 0; i < count; ++i) {
+        // DOS MAIN.EXE 12603 / 12683: fixed squad slots, plus or minus
+        // two full tiles per axis for the scatter command.
+        const int slot = slots[i];
+        const int extent = scatter ? 576 : 64;
+        int x = mapPt.tx*256 + 128 + ((slot & 2) ? extent : -extent);
+        int y = mapPt.ty*256 + 128 + ((slot & 1) ? extent : -extent);
+        if (centered) {
+            x = mapPt.tx*256 + mapPt.ox + (count == 3 ? (i-1)*64 : (i & 1 ? 64 : -64));
+            y = mapPt.ty*256 + mapPt.oy + (count == 3 ? (i == 1 ? 80 : -40) :
+                                         count == 2 ? 0 : (i & 2 ? 64 : -64));
+        }
+        TilePoint best = mapPt;
+        int score = std::numeric_limits<int>::max();
+        for (auto q : nearby) {
+            const int low = centered ? 0 : 64;
+            const int high = low ? 192 : 255;
+            q.ox = std::clamp(x-q.tx*256, low, high);
+            q.oy = std::clamp(y-q.ty*256, low, high);
+            const int ex = q.tx*256+q.ox-x, ey = q.ty*256+q.oy-y;
+            int cost = ex*ex + ey*ey;
+            for (const auto &g : goals)
+                if (abs((g.tx-q.tx)*256 + g.ox-q.ox)<48 && abs((g.ty-q.ty)*256 + g.oy-q.oy)<48)
+                    cost += 2000000;
+            if (cost < score) { best = q; score = cost; }
+        }
+        goals.push_back(best);
+    }
+    // If a wall compressed two slots onto the same point, regroup
+    // within the destination tile instead of stacking on the wall.
+    if (centered) {
+        bool crowded = false;
+        for (int i=0; i<count; ++i) for (int j=0; j<i; ++j) {
+            const auto &a = goals[i], &b = goals[j];
+            if (abs((a.tx-b.tx)*256+a.ox-b.ox)<48 && abs((a.ty-b.ty)*256+a.oy-b.oy)<48)
+                crowded = true;
+        }
+        if (crowded) {
+            for (int i=0; i<count; ++i)
+                goals[i] = TilePoint(mapPt.tx, mapPt.ty, mapPt.tz, 64+128*(i&1), 64+128*(i>>1));
+        }
+    }
+    // At most 24 assignments. Keep the DOS slot order for scatter.
+    std::array<int,4> order{0,1,2,3}, chosen = order;
+    if (centered) {
+        long long best = std::numeric_limits<long long>::max();
+        do {
+            long long cost = 0;
+            for (int i = 0; i < count; ++i) {
+                const auto &path = walkers[i]->movementPath();
+                const auto &p = addAction && !path.empty() ? path.back() : walkers[i]->position();
+                const auto &q = goals[order[i]];
+                long long x = (p.tx-q.tx)*256+p.ox-q.ox, y = (p.ty-q.ty)*256+p.oy-q.oy;
+                cost += x*x + y*y;
+            }
+            if (cost < best) { best = cost; chosen = order; }
+        } while (std::next_permutation(order.begin(), order.begin()+count));
+    }
+    for (int i = 0; i < count; ++i) walkers[i]->addActionWalk(goals[chosen[i]], addAction);
 }
 
 /*!

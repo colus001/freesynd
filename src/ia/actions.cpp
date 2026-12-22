@@ -237,6 +237,9 @@ bool WalkAction::suspend(PedInstance *pPed) {
 void WalkAction::doStart(Mission *pMission, PedInstance *pPed) {
     // Go to given location at given speed
     if (!pPed->initMovementToDestination(pMission, destLocT_, newSpeed_)) {
+        if (pPed->isOurAgent() && pPed->isAlive() &&
+            (!pPed->sameTile(destLocT_) || pPed->offX() != destLocT_.ox || pPed->offY() != destLocT_.oy))
+            GameEvent::sendEvt(GameEvent::kMission, GameEvent::kAgentRouteFailed, pPed);
         setFailed();
         return;
     }
@@ -549,12 +552,19 @@ PickupWeaponAction::PickupWeaponAction(WeaponInstance *pWeapon) :
     targetState_ = PedInstance::pa_smPickUp;
 }
 
+bool PickupWeaponAction::canPickUp(Mission *mission, PedInstance *ped) const {
+    if (!pWeapon_ || ped->numWeapons() >= WeaponHolder::kMaxHoldedWeapons) return false;
+    // The target can leave the ground while the ped is walking or animating.
+    // Check membership before dereferencing the queued pointer.
+    for (size_t i = 0; i < mission->numWeaponsOnGround(); ++i) {
+        if (mission->weaponOnGround(i) == pWeapon_)
+            return !pWeapon_->hasOwner() && !pWeapon_->isDead() && ped->samePosition(pWeapon_);
+    }
+    return false;
+}
+
 void PickupWeaponAction::doStart(Mission *pMission, PedInstance *pPed) {
-    // recheck here in case weapon was pickup between the time the action
-    // was added and now
-    if (pWeapon_->hasOwner() || pWeapon_->isDead() ||
-        pPed->numWeapons() == WeaponHolder::kMaxHoldedWeapons ||
-        !pPed->samePosition(pWeapon_)) {
+    if (!canPickUp(pMission, pPed)) {
         setFailed();
     } else {
         // the animation must run first then the object will be picked up
@@ -564,6 +574,10 @@ void PickupWeaponAction::doStart(Mission *pMission, PedInstance *pPed) {
 
 bool PickupWeaponAction::doExecute(int elapsed, Mission *pMission, PedInstance *pPed) {
     if (status_ != kActStatusWaitForAnim) {
+        if (!canPickUp(pMission, pPed)) {
+            setFailed();
+            return true;
+        }
         pWeapon_->setOwner(pPed);
         pWeapon_->deactivate();
         pPed->addWeapon(pWeapon_);
@@ -727,24 +741,27 @@ MovementAction(kActTypeFire) {
     pTarget_ = pPed;
 }
 
+static bool canFireAt(Mission *mission, PedInstance *shooter, PedInstance *target) {
+    auto *weapon = shooter->selectedWeapon();
+    if (!weapon || !weapon->canShoot() || target->isDead() || target->isEnergyShieldActivated() ||
+        target->map() != shooter->map() ||
+        (shooter->type() == PedInstance::kPedTypePolice && !target->selectedWeapon())) return false;
+    WorldPoint from(shooter->position()), to(target->position());
+    from.z += shooter->sizeZ() / 2;
+    to.z += target->sizeZ() / 2;
+    return mission->checkBlockedByTile(from, &to, false, weapon->range()) == 1;
+}
+
 void FireWeaponAction::doStart(Mission *pMission, PedInstance *pPed) {
-    if (pTarget_->isDead()) {
-        setFailed();
-    } else if (pPed->type() == PedInstance::kPedTypePolice && pTarget_->selectedWeapon() == NULL) {
-        // Police man don't shoot on peds that don't have gun out
-        setFailed();
-    } else if (pTarget_->isEnergyShieldActivated()) {
-        // Don't shoot if target has an energy shield
+    if (!canFireAt(pMission, pPed, pTarget_)) {
         setFailed();
     } else {
         WorldPoint targetLocW(pTarget_->position());
 
-        shootType_ = pPed->addActionShootAt(targetLocW);
+        shootType_ = pPed->addActionShootAt(targetLocW, pTarget_);
         if (shootType_ == ShootAction::kShootActionNotAdded) {
             // failed to shoot because weapon has no ammo
             setFailed();
-        } else if (shootType_ == ShootAction::kShootActionAutomaticShoot) {
-            // todo :set a timer to controle time shooting
         }
     }
 }
@@ -1028,15 +1045,19 @@ void ShootAction::fillDamageDesc(Mission *pMission,
     }
 }
 
-AutomaticShootAction::AutomaticShootAction(const WorldPoint &aimedAt, WeaponInstance *pWeapon) :
+AutomaticShootAction::AutomaticShootAction(const WorldPoint &aimedAt, WeaponInstance *pWeapon, PedInstance *npcTarget) :
         ShootAction(aimedAt, pWeapon),
-        fireRateTimer_(pWeapon->getClass()->fireRate())
+        fireRateTimer_(pWeapon->getClass()->fireRate()), npcTarget_(npcTarget)
 {
 }
 
 bool AutomaticShootAction::execute(int elapsed, Mission *pMission, PedInstance *pPed) {
     bool firstTime = false;
     if (status_ == kActStatusNotStarted) {
+        if (pPed->isDead() || pPed->selectedWeapon() != pWeapon_) {
+            setFailed();
+            return true;
+        }
         setRunning();
         // change state to firing
         pPed->goToState(PedInstance::pa_smFiring);
@@ -1045,14 +1066,21 @@ bool AutomaticShootAction::execute(int elapsed, Mission *pMission, PedInstance *
     }
 
     if (status_ == kActStatusRunning) {
-        if (pPed->isDead() || pWeapon_->ammoRemaining() == 0) {
+        if (pPed->isDead() || pWeapon_->ammoRemaining() == 0 || pPed->selectedWeapon() != pWeapon_ ||
+            (npcTarget_ && pPed->isOurAgent() && pPed->isMoving())) {
             stop();
         } else if (firstTime || fireRateTimer_.update(elapsed)) {
+            if (npcTarget_ && !canFireAt(pMission, pPed, npcTarget_)) {
+                stop();
+                return true;
+            }
             pPed->setDirectionTowardPosition(aimedAt_);
             fs_dmg::DamageToInflict dmg;
             fillDamageDesc(pMission, pPed, pWeapon_, dmg);
             pWeapon_->playSound();
             pWeapon_->fire(pMission, dmg, elapsed);
+            // Return control to the follow/aim script between bursts.
+            if (releasePending_ || (npcTarget_ && ++shots_ >= 3)) stop();
         }
     } else if (status_ == kActStatusWaitForTime) {
         timeToWait_ -= elapsed;
@@ -1066,6 +1094,12 @@ bool AutomaticShootAction::execute(int elapsed, Mission *pMission, PedInstance *
 }
 
 void AutomaticShootAction::stop() {
+    if (status_ == kActStatusNotStarted) {
+        // A quick click can press and release between simulation frames.
+        if (npcTarget_) setSucceeded();
+        else releasePending_ = true;
+        return;
+    }
     if (status_ == kActStatusRunning) {
         PedInstance *pPed = pWeapon_->owner();
         // Shooting animation is finished

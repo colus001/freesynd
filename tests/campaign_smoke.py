@@ -1,5 +1,6 @@
 """Run with the built campaign_smoke executable, Plus root, and optional original DATA."""
 import subprocess
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -20,4 +21,12 @@ play_intro = false
 freesynd_data_dir = {data}
 data_dir = {path}
 """)
+        if path == plus and os.getenv("OPENSYND_TEST_FULLSCREEN"):
+            settings = ini.read_text()
+            for borderless in ("true", "false"):
+                ini.write_text(settings.replace("fullscreen = false", "fullscreen = true")
+                               + f"borderless = {borderless}\n")
+                subprocess.run([exe, ini, "fullscreen"], cwd=tmp, check=True, timeout=60)
+                print(f"Passed macOS fullscreen launch: borderless={borderless}", flush=True)
+            ini.write_text(settings)
         subprocess.run([exe, ini, campaign], cwd=tmp, check=True, timeout=180)

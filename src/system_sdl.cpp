@@ -24,6 +24,7 @@
  ************************************************************************/
 
 #include "config.h"
+#include "appcontext.h"
 #include "gfx/screen.h"
 #include "system.h"
 #include "sound/audio.h"
@@ -36,10 +37,14 @@
 #include <algorithm>
 #include <cmath>
 
+#ifdef __APPLE__
+void syncMacGameWindow(SDL_Window *window);
+#endif
+
 const int SystemSDL::CURSOR_WIDTH = 24;
 
 namespace {
-int clipX(int x) { return std::max(0, std::min(x, GAME_SCREEN_WIDTH - 1)); }
+int clipX(int x) { return std::clamp(x, 0, g_Screen.frameWidth() - 1); }
 int clipY(int y) { return std::max(0, std::min(y, GAME_SCREEN_HEIGHT - 1)); }
 }
 
@@ -82,6 +87,10 @@ void SystemSDL::resizeWindow(int scale) {
 
 bool SystemSDL::initialize(bool fullscreen, int scale) {
     SDL_SetMainReady();
+#ifdef __APPLE__
+    SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES,
+                g_Ctx.preferences.startup == Preferences::Borderless ? "0" : "1");
+#endif
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
     if (SDL_Init(SDL_INIT_VIDEO) < 0) {
         fprintf(stderr, "SDL2: %s\n", SDL_GetError());
@@ -98,6 +107,9 @@ bool SystemSDL::initialize(bool fullscreen, int scale) {
     resizeWindow(scale);
     if (fullscreen) SDL_SetWindowFullscreen(window_, SDL_WINDOW_FULLSCREEN_DESKTOP);
     SDL_ShowWindow(window_);
+#ifdef __APPLE__
+    syncMacGameWindow(window_);
+#endif
     renderer_ = SDL_CreateRenderer(window_, -1, SDL_RENDERER_ACCELERATED);
     if (!renderer_) renderer_ = SDL_CreateRenderer(window_, -1, SDL_RENDERER_SOFTWARE);
     // SDL also maps motion/button events into these letterboxed coordinates.
@@ -127,7 +139,7 @@ bool SystemSDL::createTextures() {
     SDL_DestroyTexture(cursor_surf_);
     cursor_surf_ = nullptr;
     frame_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING,
-                               GAME_SCREEN_WIDTH, GAME_SCREEN_HEIGHT);
+                               Screen::kMaxFrameWidth, GAME_SCREEN_HEIGHT);
     if (!frame_) {
         fprintf(stderr, "SDL2 texture: %s\n", SDL_GetError());
         return false;
@@ -144,16 +156,46 @@ void SystemSDL::setTextInput(bool active) {
     else SDL_StopTextInput();
 }
 
+bool SystemSDL::updateViewport(bool wide) {
+    int width = GAME_SCREEN_WIDTH;
+    if (wide) {
+        int w, h;
+        if (SDL_GetRendererOutputSize(renderer_, &w, &h) != 0 || w <= 0 || h <= 0)
+            return false;
+        // Snap to multiples of four so the centred 2x crop is pixel aligned.
+        width = std::clamp(int(std::round(double(w) * GAME_SCREEN_HEIGHT / h / 4)) * 4,
+                           GAME_SCREEN_WIDTH, Screen::kMaxFrameWidth);
+        // Rounding up by one pixel can lose a whole scale step (or clip
+        // the right edge at 1x). Keep the largest factor that fits vertically.
+        if (g_Ctx.preferences.integerScale && h >= GAME_SCREEN_HEIGHT) {
+            const int factor = h / GAME_SCREEN_HEIGHT;
+            width = std::min(width, std::max(GAME_SCREEN_WIDTH, w / factor / 4 * 4));
+        }
+    }
+    if (width == g_Screen.frameWidth()) return false;
+    if (SDL_RenderSetLogicalSize(renderer_, width, GAME_SCREEN_HEIGHT) != 0) return false;
+    g_Screen.setFrameWidth(width);
+    getMousePos(&cursor_x_, &cursor_y_);
+    return true;
+}
+
 void SystemSDL::updateScreen() {
+    const SDL_bool integerScale = g_Ctx.preferences.integerScale ? SDL_TRUE : SDL_FALSE;
+    if (SDL_RenderGetIntegerScale(renderer_) != integerScale &&
+        SDL_RenderSetIntegerScale(renderer_, integerScale) == 0) {
+        refresh_ = true;
+        getMousePos(&cursor_x_, &cursor_y_);
+    }
     if (!g_Screen.dirty() && !update_cursor_ && !refresh_) return;
+    SDL_Rect source{0, 0, g_Screen.frameWidth(), GAME_SCREEN_HEIGHT};
     if (g_Screen.dirty() || refresh_) {
         void *pixels;
         int pitch;
-        if (SDL_LockTexture(frame_, nullptr, &pixels, &pitch) < 0) return;
+        if (SDL_LockTexture(frame_, &source, &pixels, &pitch) < 0) return;
         const uint8 *src = g_Screen.pixels();
         for (int y = 0; y < GAME_SCREEN_HEIGHT; ++y) {
             auto row = reinterpret_cast<Uint32 *>(static_cast<uint8 *>(pixels) + y * pitch);
-            for (int x = 0; x < GAME_SCREEN_WIDTH; ++x)
+            for (int x = 0; x < source.w; ++x)
                 row[x] = palette_[*src++];
         }
         SDL_UnlockTexture(frame_);
@@ -161,7 +203,7 @@ void SystemSDL::updateScreen() {
         g_Screen.clearDirty();
     }
     SDL_RenderClear(renderer_);
-    SDL_RenderCopy(renderer_, frame_, nullptr, nullptr);
+    SDL_RenderCopy(renderer_, frame_, &source, nullptr);
     if (cursor_visible_ && cursor_surf_) {
         SDL_Rect dst = {cursor_x_ - cursor_hs_x_, cursor_y_ - cursor_hs_y_, CURSOR_WIDTH, CURSOR_WIDTH};
         SDL_RenderCopy(renderer_, cursor_surf_, &cursor_rect_, &dst);
@@ -181,6 +223,7 @@ void SystemSDL::checkKeyCodes(SDL_Keysym keysym, Key &key) {
     switch(keysym.sym) {
         case SDLK_ESCAPE: key.keyFunc = KFC_ESCAPE; break;
         case SDLK_BACKSPACE: key.keyFunc = KFC_BACKSPACE; break;
+        case SDLK_TAB: key.keyFunc = KFC_TAB; break;
         case SDLK_KP_ENTER:
         case SDLK_RETURN: key.keyFunc = KFC_RETURN; break;
         case SDLK_KP_PLUS: key.unicode = K_PLUS; break;
@@ -246,7 +289,20 @@ bool SystemSDL::pumpEvents(FS_Event *pEvtOut) {
         }
         switch (evtIn.type) {
         case SDL_WINDOWEVENT:
-            if (evtIn.window.event == SDL_WINDOWEVENT_FOCUS_LOST) keyModState_ = 0;
+#ifdef __APPLE__
+            if (evtIn.window.event == SDL_WINDOWEVENT_FOCUS_GAINED ||
+                evtIn.window.event == SDL_WINDOWEVENT_RESTORED ||
+                evtIn.window.event == SDL_WINDOWEVENT_MINIMIZED ||
+                evtIn.window.event == SDL_WINDOWEVENT_SIZE_CHANGED)
+                syncMacGameWindow(window_);
+#endif
+            if (evtIn.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+                evtIn.window.event == SDL_WINDOWEVENT_DISPLAY_CHANGED)
+                getMousePos(&cursor_x_, &cursor_y_);
+            if (evtIn.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+                keyModState_ = 0;
+                pEvtOut->type = EVT_FOCUS_LOST;
+            }
             if (evtIn.window.event == SDL_WINDOWEVENT_CLOSE) pEvtOut->type = EVT_QUIT;
             refresh_ = true;
             break;
@@ -266,12 +322,22 @@ bool SystemSDL::pumpEvents(FS_Event *pEvtOut) {
         case SDL_KEYDOWN:
             {
             const SDL_Keysym &sym = evtIn.key.keysym;
-            keyModState_ = sym.mod & (KMD_CTRL | KMD_ALT | KMD_SHIFT);
+#ifdef __APPLE__
+            if (sym.sym == SDLK_q && (sym.mod & KMOD_GUI)) {
+                pEvtOut->type = EVT_QUIT;
+                break;
+            }
+#endif
+            keyModState_ = sym.mod & (KMD_CTRL | KMD_ALT | KMD_SHIFT | KMD_GUI);
             const bool fullscreen = SDL_GetWindowFlags(window_) & SDL_WINDOW_FULLSCREEN;
             if ((sym.sym == SDLK_RETURN && (sym.mod & KMOD_ALT)) ||
                 (sym.sym == SDLK_f && (sym.mod & KMOD_GUI) && (sym.mod & KMOD_CTRL))) {
-                if (!evtIn.key.repeat)
+                if (!evtIn.key.repeat) {
                     SDL_SetWindowFullscreen(window_, fullscreen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+#ifdef __APPLE__
+                    syncMacGameWindow(window_);
+#endif
+                }
                 break;
             }
             // Ctrl+number is already used for additive squad selection.
@@ -279,14 +345,19 @@ bool SystemSDL::pumpEvents(FS_Event *pEvtOut) {
             if (resize && sym.sym >= SDLK_1 && sym.sym <= SDLK_4) {
                 if (fullscreen) SDL_SetWindowFullscreen(window_, 0);
                 resizeWindow(sym.sym - SDLK_0);
+#ifdef __APPLE__
+                syncMacGameWindow(window_);
+#endif
                 break;
             }
             Key key = {};
+            key.repeat = evtIn.key.repeat != 0;
             checkKeyCodes(sym, key);
             if (key.keyFunc == KFC_UNKNOWN) {
                 if (SDL_IsTextInputActive()) break;
                 if (sym.sym >= 32 && sym.sym <= 126)
                     key.unicode = sym.sym == SDLK_EQUALS && (sym.mod & KMOD_SHIFT) ? K_PLUS : sym.sym;
+                if (sym.sym == SDLK_SLASH && (sym.mod & KMOD_SHIFT)) key.unicode = '?';
                 if (!key.unicode) break;
             }
             pEvtOut->type = EVT_KEY_DOWN;
@@ -295,13 +366,22 @@ bool SystemSDL::pumpEvents(FS_Event *pEvtOut) {
             }
             break;
         case SDL_KEYUP:
-            keyModState_ = evtIn.key.keysym.mod & (KMD_CTRL | KMD_ALT | KMD_SHIFT);
+            keyModState_ = evtIn.key.keysym.mod & (KMD_CTRL | KMD_ALT | KMD_SHIFT | KMD_GUI);
+            break;
+        case SDL_MOUSEWHEEL:
+            if (evtIn.wheel.y && !SDL_IsTextInputActive()) {
+                bool up = evtIn.wheel.y > 0;
+                if (evtIn.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) up = !up;
+                pEvtOut->type = EVT_KEY_DOWN;
+                pEvtOut->key.key = {up ? KFC_ZOOM_IN : KFC_ZOOM_OUT, KVT_UNKNOWN, 0, false};
+                pEvtOut->key.keyMods = keyModState_;
+            }
             break;
         case SDL_MOUSEBUTTONUP:
         case SDL_MOUSEBUTTONDOWN:
             if (evtIn.type == SDL_MOUSEBUTTONDOWN &&
                 (evtIn.button.x < 0 || evtIn.button.y < 0 ||
-                 evtIn.button.x >= GAME_SCREEN_WIDTH || evtIn.button.y >= GAME_SCREEN_HEIGHT)) break;
+                 evtIn.button.x >= g_Screen.frameWidth() || evtIn.button.y >= GAME_SCREEN_HEIGHT)) break;
             update_cursor_ = true;
             pEvtOut->button.type = evtIn.type == SDL_MOUSEBUTTONDOWN ? EVT_MSE_DOWN : EVT_MSE_UP;
             pEvtOut->button.x = cursor_x_ = clipX(evtIn.button.x);

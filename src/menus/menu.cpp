@@ -69,7 +69,7 @@ SpriteManager & Menu::menuSprites() {
  * Adds a dirty rect the size of the screen.
  */
 void Menu::needRendering() {
-    menu_manager_->addRect(0, 0, g_Screen.gameScreenWidth(), g_Screen.gameScreenHeight());
+    menu_manager_->addRect(0, 0, g_Screen.frameWidth(), g_Screen.gameScreenHeight());
 }
 
 /*!
@@ -364,7 +364,7 @@ void Menu::keyEvent(Key key, const int modKeys)
         }
     }
 
-    if (!paused_) {
+    if (!paused_ && !capturesShortcut()) {
         // Then look for a mapped key to execute an action
         for (std::list < HotKey >::iterator it = hotKeys_.begin();
                 it != hotKeys_.end(); it++) {

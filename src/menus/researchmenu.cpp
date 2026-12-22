@@ -305,6 +305,26 @@ void ResearchMenu::handleRender(DirtyList &dirtyList)
 
         // draw progression
         std::list < Research::ProgressPoint > list = pResForGraph_->getProgressList();
+        if (g_Ctx.preferences.controls[Controls::Reports] && !list.empty()) {
+            const auto &progress = list.back();
+            const bool ko = g_Ctx.currLanguage() == AppContext::KOREAN;
+            std::string summary = std::to_string(int(progress.percentage)) + "%";
+            std::string budget;
+            if (pResForGraph_->getCurrFunding() > 0) {
+                int hours = pResForGraph_->getProjectedHour() - progress.hours;
+                summary += "   " + std::to_string(hours) +
+                    (ko ? "시간 남음" : "H LEFT");
+                budget = (ko ? "예상 잔여 비용  " : "EST. COST LEFT  ") +
+                         std::to_string(pResForGraph_->remainingCost());
+                if (g_Session.getMoney() < pResForGraph_->getCurrFunding() / 24)
+                    summary += ko ? "   자금 부족" : "   LOW FUNDS";
+            } else {
+                summary += ko ? "   연구 일시정지" : "   RESEARCH PAUSED";
+            }
+            g_Screen.drawRect(207, 368, 239, 30, fs_cmn::kColorBlack);
+            getMenuFont(FontManager::SIZE_1)->drawText(210, 369, summary.c_str(), true);
+            getMenuFont(FontManager::SIZE_1)->drawText(210, 384, budget.c_str(), true);
+        }
         for (std::list < Research::ProgressPoint >::iterator it = list.begin();
                 it != list.end(); it++) {
             Research::ProgressPoint p = *it;
@@ -403,6 +423,8 @@ void ResearchMenu::handleGameEvent(GameEvent evt) {
         if (pResForGraph_ && pResForGraph_->getId() == pRes->getId()) {
             pResForGraph_ = NULL;
             redrawGraph();
+            getOption(incrFundId_)->setVisible(false);
+            getOption(decrFundId_)->setVisible(false);
             getStatic(fundCurrLblId_)->setVisible(false);
             getStatic(searchTitleLblId_)->setText("");
         }

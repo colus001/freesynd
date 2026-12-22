@@ -25,6 +25,7 @@
 #include <string>
 
 #include "core/missionbriefing.h"
+#include "core/gamesession.h"
 #include "map.h"
 
 #include "utils/configfile.h"
@@ -56,7 +57,9 @@ MissionBriefing::~MissionBriefing() {
 void MissionBriefing::loadKoreanText(int mission) {
     std::string translated[MAX_INFOS];
     try {
-        const ConfigFile file(File::dataFullPath(File::isRevolt()
+        // Rebellions in the 29 initially controlled territories reuse the
+        // original campaign briefings, even when running from DATADISK.
+        const ConfigFile file(File::dataFullPath(File::isRevolt() && GameSession::isRevoltMission(mission)
             ? "lang/briefings_revolt.ko" : "lang/briefings.ko"));
         for (int i = 0; i <= i_nb_infos_; ++i) {
             char key[32];

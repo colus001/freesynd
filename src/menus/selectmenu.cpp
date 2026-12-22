@@ -28,8 +28,10 @@
 
 #include <stdio.h>
 #include <assert.h>
+#include <algorithm>
 
 #include "selectmenu.h"
+#include "appcontext.h"
 #include "menus/menumanager.h"
 #include "menus/gamemenuid.h"
 #include "core/gamecontroller.h"
@@ -236,7 +238,8 @@ void SelectMenu::drawAgent()
             // TODO: make weapon to be drawn at end
             WeaponInstance *wi = selected->weapon(j * 4 + i);
             if (wi == weapon_dragged_ && menu_manager_->isMouseDragged()) {
-                pos[7] = weapon_pos_;
+                pos[7] = {std::clamp(weapon_pos_.x, 0, GAME_SCREEN_WIDTH - 32),
+                          std::clamp(weapon_pos_.y, 0, GAME_SCREEN_HEIGHT - 32)};
                 draw_weapons[7] = wi;
             } else {
                 draw_weapons[k] = wi;
@@ -440,6 +443,51 @@ void SelectMenu::handleRender(DirtyList &dirtyList) {
     }
 
     drawAgent();
+    if (g_Ctx.preferences.controls[Controls::Equipment]) drawRefill();
+}
+
+SelectMenu::Refill SelectMenu::refillQuote() const {
+    Refill quote;
+    for (int slot = 0; slot < AgentManager::kMaxSlot; ++slot) {
+        if (!sel_all_ && slot != cur_agent_) continue;
+        auto *agent = g_gameCtrl.agents().squadMember(slot);
+        if (!agent) continue;
+        for (int i = 0; i < agent->numWeapons(); ++i) {
+            auto *item = agent->weapon(i);
+            auto *type = item->getClass();
+            if (!item->needsReloading() || !g_gameCtrl.weaponManager().isAvailable(type)) continue;
+            quote.items.push_back(item);
+            quote.cost += type->calculateReloadingCost(item->ammoRemaining());
+        }
+    }
+    return quote;
+}
+
+void SelectMenu::drawRefill() {
+    const auto quote = refillQuote();
+    const bool ko = g_Ctx.currLanguage() == AppContext::KOREAN;
+    const bool affordable = g_Session.canAfford(quote.cost);
+    std::string label = sel_all_ ? (ko ? "분대 보충" : "REFILL SQUAD") :
+                                   (ko ? "요원 보충" : "REFILL AGENT");
+    if (quote.items.empty()) label += ko ? "   보충할 장비 없음" : "   NONE";
+    else {
+        label += "   " + std::to_string(quote.cost);
+        label += affordable ? "   SHIFT+R" : ko ? "   자금 부족" : "   LOW FUNDS";
+    }
+    g_Screen.drawRect(158, 375, 336, 21, fs_cmn::kColorBlack);
+    g_Screen.drawRect(158, 375, 336, 1, affordable ? fs_cmn::kColorDarkGreen : fs_cmn::kColorLightRed);
+    getMenuFont(FontManager::SIZE_1)->drawText(164, 380, label.c_str(), !quote.items.empty());
+}
+
+void SelectMenu::refillSelection() {
+    // Recalculate at purchase time: the campaign clock can change the budget.
+    auto quote = refillQuote();
+    if (quote.items.empty() || !g_Session.canAfford(quote.cost)) return;
+    g_Session.decreaseMoney(quote.cost);
+    for (auto *item : quote.items) item->reload();
+    getOption(reloadButId_)->setVisible(false);
+    updateClock();
+    needRendering();
 }
 
 void SelectMenu::handleLeave() {
@@ -541,6 +589,11 @@ void SelectMenu::handleMouseUp(int x, int y, int button, const int modKeys)
 
 bool SelectMenu::handleMouseDown(int x, int y, int button, const int modKeys)
 {
+    if (g_Ctx.preferences.controls[Controls::Equipment] && !weapon_dragged_ &&
+        button == kMouseLeftButton && x >= 158 && x < 494 && y >= 375 && y < 396) {
+        refillSelection();
+        return true;
+    }
     if (x >= 20 && x <= 140) {
         if (y >= 84 && y <= 150) {
             if (x >= 82) {
@@ -668,6 +721,34 @@ void SelectMenu::showItemList() {
         pWeaponsLBox_->setVisible(false);
         pTeamLBox_->setVisible(true);
     }
+}
+
+bool SelectMenu::handleUnknownKey(Key key, int mods) {
+    if (!g_Ctx.preferences.controls[Controls::Equipment] || weapon_dragged_ ||
+        (mods & (KMD_GUI | KMD_CTRL | KMD_ALT))) return false;
+    if (key.keyVirt >= KVT_NUMPAD1 && key.keyVirt <= KVT_NUMPAD4) {
+        sel_all_ = false;
+        handleClickOnAgentSelector(key.keyVirt - KVT_NUMPAD1, kMouseLeftButton);
+        needRendering();
+    } else if (key.keyVirt == KVT_NUMPAD0) {
+        if (!key.repeat) sel_all_ = !sel_all_;
+        needRendering();
+    } else if (key.keyFunc == KFC_TAB) {
+        int tab = tab_ == TAB_TEAM ? modsButId_ : tab_ == TAB_MODS ? equipButId_ : teamButId_;
+        if (mods & KMD_SHIFT)
+            tab = tab_ == TAB_TEAM ? equipButId_ : tab_ == TAB_MODS ? teamButId_ : modsButId_;
+        selectToggleAction(tab);
+        handleAction(tab, nullptr, mods);
+    } else if (key.unicode == 'r' && (mods & KMD_SHIFT)) {
+        if (!key.repeat) refillSelection();
+    } else if (key.unicode == 'r' && getOption(reloadButId_)->isVisible()) {
+        if (!key.repeat) handleAction(reloadButId_, nullptr, mods);
+    } else if (key.keyFunc == KFC_RETURN && getOption(purchaseButId_)->isVisible()) {
+        if (!key.repeat) handleAction(purchaseButId_, nullptr, mods);
+    } else if (key.keyFunc == KFC_ESCAPE && getOption(cancelButId_)->isVisible()) {
+        showItemList();
+    } else return false;
+    return true;
 }
 
 void SelectMenu::handleAction(const int actionId, void *ctx, const int modKeys)

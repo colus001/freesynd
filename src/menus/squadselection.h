@@ -177,7 +177,7 @@ class SquadSelection {
     //! Enter or leave the vehicle : do the same as leader
     void enterOrLeaveVehicle(Vehicle *pVehicle, bool addAction);
     //! Move selected agents to the given point
-    void moveTo(TilePoint &mapPt, bool addAction);
+    void moveTo(Mission *mission, const TilePoint &mapPt, bool addAction, bool scatter = false);
     //! Every selected armed agent shoot at location
     void shootAt(const WorldPoint &aimedLocW);
     //! Return true if target is in range of at least one agent

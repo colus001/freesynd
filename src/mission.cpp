@@ -2257,7 +2257,7 @@ bool Mission::getWalkable(TilePoint &mtp) {
         by = by / 256;
         if (bz >= mmax_z_ || bx >= mmax_x_ || by >= mmax_y_)
             continue;
-        if (bz < 0 || bx < 0 || by < 0)
+        if (bz < 0 || bx < 0 || by < 0 || box < 0 || boy < 0)
             break;
         cindx = bx + by * mmax_x_ + bz * mmax_m_xy;
         if ((mdpoints_[cindx].bfNodeDesc & m_fdWalkable) == m_fdWalkable) {
@@ -2427,6 +2427,8 @@ bool Mission::getWalkable(TilePoint &mtp) {
 }
 
 bool Mission::getWalkableClosestByZ(TilePoint &mtp) {
+    if (mtp.tx < 0 || mtp.tx >= mmax_x_ || mtp.ty < 0 || mtp.ty >= mmax_y_ ||
+        mtp.tz < 0 || mtp.tz >= mmax_z_) return false;
     // NOTE: using z from mtp as start to find closest z
     int inc_z = mtp.tz;
     int dec_z = mtp.tz;
@@ -2851,7 +2853,7 @@ bool Mission::getShootableTile(TilePoint *pLocT)
         by = by / 256;
         if (bz >= mmax_z_ || bx >= mmax_x_ || by >= mmax_y_)
             continue;
-        if (bz < 0 || bx < 0 || by < 0)
+        if (bzm < 0 || bx < 0 || by < 0 || box < 0 || boy < 0)
             break;
         twd = mtsurfaces_[bx + by * mmax_x_ + bzm * mmax_m_xy];
         int dx = 0;
@@ -3084,6 +3086,7 @@ bool Mission::getShootableTile(TilePoint *pLocT)
                 } else
                     pLocT->oz = 0;
         }
+        if (bx >= mmax_x_ || by >= mmax_y_ || bz >= mmax_z_) return false;
         pLocT->tx = bx;
         pLocT->ty = by;
         pLocT->tz = bz;

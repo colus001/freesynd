@@ -37,7 +37,8 @@ enum FS_EventType {
     EVT_MSE_MOTION = 2,    // Mouse motion
     EVT_MSE_UP = 3,
     EVT_MSE_DOWN = 4,
-    EVT_KEY_DOWN = 5
+    EVT_KEY_DOWN = 5,
+    EVT_FOCUS_LOST = 6
 };
 
 /** The "quit requested" event */
@@ -87,6 +88,7 @@ struct System : public Singleton<System> {
     virtual bool pumpEvents(FS_Event *pEvtOut) = 0;
     virtual void delay(int msec) = 0;
     virtual int getTicks() = 0;
+    virtual bool updateViewport(bool wide) = 0;
 
     virtual void setPalette6b3(const uint8 *pal, int cols = 256) = 0;
     virtual void setPalette8b3(const uint8 *pal, int cols = 256) = 0;

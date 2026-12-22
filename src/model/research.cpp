@@ -81,7 +81,14 @@ void Research::init(std::string name, int min) {
     progressList_.push_back(p);
 }
 
-int Research::getCurrFunding() { 
+int Research::remainingCost() const {
+    if (coeffInd_ < 0 || progressList_.empty() || status_ == FINISHED) return 0;
+    const int hours = projectedHour_ - progressList_.back().hours;
+    // Match the hourly rounding used by updateProgression.
+    return hours > 0 ? hours * (currFunding_ / 24) : 0;
+}
+
+int Research::getCurrFunding() {
     if (coeffInd_ == -1) {
         return 0;
     } else {
@@ -107,7 +114,7 @@ bool Research::incrFunding() {
     if (coeffInd_ < 9) {
         coeffInd_++;
         updateProjection();
-        currFunding_ = minFunding_ * g_CoeffsFund[coeffInd_];
+        currFunding_ = getCurrFunding();
         return true;
     }
 
@@ -121,7 +128,7 @@ bool Research::decrFunding() {
     if (coeffInd_ >= 0) {
         coeffInd_--;
         updateProjection();
-        currFunding_ = minFunding_ * g_CoeffsFund[coeffInd_];
+        currFunding_ = getCurrFunding();
         return true;
     }
 

@@ -25,7 +25,15 @@
  ************************************************************************/
 
 #include "common.h"
+#include "appcontext.h"
+#include <algorithm>
+#include <queue>
+#include <unordered_map>
 #include "mission.h"
+#include "model/vehicle.h"
+#include "model/squad.h"
+#include "agentmanager.h"
+#include "core/gameevent.h"
 #include "ped.h"
 #include "pathsurfaces.h"
 #include "gfx/tile.h"
@@ -44,6 +52,97 @@ const uint8 floodPointDesc::kBMaskDirSouthEast = 0x02;
 const uint8 floodPointDesc::kBMaskDirSouthWest = 0x80;
 const uint8 floodPointDesc::kBMaskDirWest = 0x40;
 const uint8 floodPointDesc::kBMaskDirNorthWest = 0x20;
+
+// A* over the same directed links the original flood algorithm uses.
+// Keep every crossed tile so doors and stairs still get their movement checks.
+static bool agentRoute(Mission *m, const TilePoint &start, const TilePoint &goal,
+                       std::vector<TilePoint> &route, const MapObject::FreeWay *blocked = nullptr) {
+    const int width = m->mmax_x_, plane = m->mmax_m_xy;
+    const int source = start.tx + start.ty * width + start.tz * plane;
+    const int target = goal.tx + goal.ty * width + goal.tz * plane;
+    std::set<int> traffic;
+    for (size_t i = 0; i < m->numVehicles(); ++i) {
+        auto *car = m->vehicle(i);
+        if (car->map() == -1 || !car->isCar()) continue;
+        const auto &p = car->position();
+        traffic.insert(p.tx + p.ty*width + p.tz*plane);
+    }
+    struct Visit { int cost, parent; };
+    struct Candidate {
+        int estimate, cost, index;
+        bool operator<(const Candidate &other) const {
+            if (estimate != other.estimate) return estimate > other.estimate;
+            return cost < other.cost;
+        }
+    };
+    std::unordered_map<int, Visit> visited;
+    std::priority_queue<Candidate> open;
+    visited[source] = {0, -1};
+    open.push({0, 0, source});
+    constexpr int dx[] = {0,1,1,1,0,-1,-1,-1};
+    constexpr int dy[] = {1,1,0,-1,-1,-1,0,1};
+    while (!open.empty()) {
+        const auto current = open.top();
+        open.pop();
+        const int index = current.index;
+        if (visited.at(index).cost != current.cost) continue;
+        if (index == target) {
+            for (int p = index; p != source; p = visited.at(p).parent)
+                route.emplace_back(p % width, p % plane / width, p / plane, 128, 128);
+            std::reverse(route.begin(), route.end());
+            return true;
+        }
+        const auto &node = m->mdpoints_[index];
+        for (int dz = -1; dz <= 1; ++dz) {
+            const int mask = dz < 0 ? node.dirl : dz > 0 ? node.dirh : node.dirm;
+            if (!mask) continue;
+            for (int d = 0; d < 8; d += dz ? 2 : 1) {
+                if (!(mask & (1 << d))) continue;
+                const int x = index % width + dx[d], y = index % plane / width + dy[d];
+                const int z = index / plane + dz;
+                if (x < 0 || x >= width || y < 0 || y >= m->mmax_y_ || z < 0 || z >= m->mmax_z_) continue;
+                const int next = x + y * width + z * plane;
+                if (!(m->mdpoints_[next].bfNodeDesc & m_fdWalkable)) continue;
+                if (blocked && z == blocked->tilez && abs(x-blocked->tilex) <= blocked->xadj &&
+                    abs(y-blocked->tiley) <= blocked->yadj) continue;
+                // Prefer a clear street and fewer changes of level. Cars
+                // are a soft cost so boarding and narrow routes still work.
+                const int parent = visited.at(index).parent;
+                const int turn = parent >= 0 && index-parent != next-index ? 1 : 0;
+                const int cost = current.cost + (d % 2 ? 14 : 10) + turn +
+                    (dz ? 5 : 0) + (next != target && traffic.count(next) ? 24 : 0);
+                auto prev = visited.find(next);
+                if (prev != visited.end() && prev->second.cost <= cost) continue;
+                visited[next] = {cost, index};
+                const int ax = std::abs(goal.tx - x), ay = std::abs(goal.ty - y);
+                open.push({cost + 10 * std::max(ax, ay) + 4 * std::min(ax, ay) +
+                           5 * abs(goal.tz-z), cost, next});
+            }
+        }
+    }
+    return false;
+}
+
+// Keep the original tile sequence for doors, stairs and collision checks.
+// Pull interior waypoints toward their neighbours only across shared edges.
+static void smoothAgentPath(Mission *m, TilePoint previous, std::list<TilePoint> &path) {
+    auto flat = [m](const TilePoint &p) {
+        auto surface = m->mtsurfaces_[p.tx + p.ty*m->mmax_x_ + p.tz*m->mmax_m_xy];
+        return surface == 0 || surface > 4;
+    };
+    for (auto it = path.begin(); it != path.end(); ++it) {
+        auto next = std::next(it);
+        if (next == path.end()) break;
+        auto &p = *it;
+        if (previous.tz == p.tz && next->tz == p.tz && flat(previous) && flat(p) && flat(*next) &&
+            abs(previous.tx-p.tx)+abs(previous.ty-p.ty) == 1 &&
+            abs(next->tx-p.tx)+abs(next->ty-p.ty) == 1) {
+            p.ox = std::clamp(((previous.tx+next->tx-2*p.tx)*256+previous.ox+next->ox)/2, 48, 208);
+            p.oy = std::clamp(((previous.ty+next->ty-2*p.ty)*256+previous.oy+next->oy)/2, 48, 208);
+        }
+        previous = p;
+    }
+}
 
 /*!
  * Sets a destination point for the ped to reach at given speed.
@@ -111,6 +210,22 @@ bool PedInstance::initMovementToDestination(Mission *m, const TilePoint &destina
         return false;
     }
 
+    if (isOurAgent() && g_Ctx.preferences.controls[Controls::Routing]) {
+        if (sameTile(clippedDestPt)) {
+            if (pos_.ox == clippedDestPt.ox && pos_.oy == clippedDestPt.oy) return false;
+            dest_path_.push_back(clippedDestPt);
+        } else {
+            std::vector<TilePoint> route;
+            if (!agentRoute(m, pos_, clippedDestPt, route)) {
+                speed_ = 0;
+                return false;
+            }
+            buildFinalDestinationPath(m, route, clippedDestPt);
+            smoothAgentPath(m, pos_, dest_path_);
+        }
+        speed_ = dest_path_.empty() ? 0 : newSpeed == -1 ? getDefaultSpeed() : newSpeed;
+        return !dest_path_.empty();
+    }
     if (sameTile(clippedDestPt)) {
         // TODO : check if this case can be removed to follow the regular
         // path finding even if costly
@@ -1818,9 +1933,9 @@ void PedInstance::buildFinalDestinationPath(Mission *m, std::vector<TilePoint> &
         unsigned char twdn = m->mtsurfaces_[it->tx
             + it->ty * m->mmax_x_
             + it->tz * m->mmax_m_xy];
-        char xf = prvpn.tx - it->tx;
-        char yf = prvpn.ty - it->ty;
-        char zf = prvpn.tz - it->tz;
+        int xf = prvpn.tx - it->tx;
+        int yf = prvpn.ty - it->ty;
+        int zf = prvpn.tz - it->tz;
             if (twd > 0x0 && twd < 0x05) {
                 if (twdn > 0x0 && twdn < 0x05) {
                     dest_path_.push_back(*it);
@@ -2326,6 +2441,58 @@ bool PedInstance::doMove(int elapsed, Mission *pMission)
 {
     bool updated = false;
     int used_time = elapsed;
+    const bool improved = isOurAgent() && g_Ctx.preferences.controls[Controls::Routing];
+    if (improved && !dest_path_.empty()) {
+        const auto next = dest_path_.front();
+        const auto goal = dest_path_.back();
+        // Queue at a one-tile opening. Only yield to earlier squad slots,
+        // so two agents can never wait on one another.
+        const int index = next.tx + next.ty*pMission->mmax_x_ + next.tz*pMission->mmax_m_xy;
+        const auto &node = pMission->mdpoints_[index];
+        const int links = node.dirm & 0x55;
+        if (!sameTile(next) && (links == 0x11 || links == 0x44 || node.dirh || node.dirl)) {
+            for (size_t i=0; i<AgentManager::kMaxSlot; ++i) {
+                auto *other = pMission->getSquad()->member(i);
+                if (other == this) break;
+                if (!other || !other->isAlive() || other->inVehicle() || !other->isMoving() ||
+                    other->movementPath().empty() || other->hold_on_.wayFree) continue;
+                const auto &q = other->movementPath().front();
+                if (other->sameTile(next) || (q.tx == next.tx && q.ty == next.ty && q.tz == next.tz &&
+                    abs(other->tileX()-next.tx) <= 1 && abs(other->tileY()-next.ty) <= 1))
+                    return false;
+            }
+        }
+        const bool closed = hold_on_.wayFree == 2 && hold_on_.pathBlocker->isPathBlocker() &&
+            next.tz == hold_on_.tilez && abs(next.tx-hold_on_.tilex) <= hold_on_.xadj &&
+            abs(next.ty-hold_on_.tiley) <= hold_on_.yadj;
+        trafficCheckMs_ -= elapsed;
+        bool occupied = false;
+        if (trafficCheckMs_ <= 0) {
+            trafficCheckMs_ = 400;
+            if (!sameTile(next) && (next.tx != goal.tx || next.ty != goal.ty || next.tz != goal.tz)) {
+                for (size_t i = 0; i < pMission->numVehicles(); ++i) {
+                    auto *car = pMission->vehicle(i);
+                    if (car->map() == map() && car->isCar() && car->sameTile(next)) {
+                        occupied = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (closed || occupied) {
+            std::vector<TilePoint> route;
+            if (agentRoute(pMission, pos_, goal, route, closed ? &hold_on_ : nullptr) &&
+                !route.empty() && (closed || route.front().tx != next.tx || route.front().ty != next.ty)) {
+                dest_path_.clear();
+                buildFinalDestinationPath(pMission, route, goal);
+                smoothAgentPath(pMission, pos_, dest_path_);
+            } else if (closed) {
+                clearDestination();
+                GameEvent::sendEvt(GameEvent::kMission, GameEvent::kAgentRouteFailed, this);
+                return true;
+            }
+        }
+    }
 
     while ((!dest_path_.empty()) && used_time != 0) {
         int nxtTileX = dest_path_.front().tx;
@@ -2339,6 +2506,7 @@ bool PedInstance::doMove(int elapsed, Mission *pMission)
                 {
                     if (hold_on_.wayFree == 1)
                         return updated;
+                    if (improved) return updated; // replan at the next movement update
                     // hold_on_.wayFree == 2
                     dest_path_.clear();
                     speed_ = 0;
@@ -2350,6 +2518,7 @@ bool PedInstance::doMove(int elapsed, Mission *pMission)
                 {
                     if (hold_on_.wayFree == 1)
                         return updated;
+                    if (improved) return updated;
                     // hold_on_.wayFree == 2
                     dest_path_.clear();
                     speed_ = 0;

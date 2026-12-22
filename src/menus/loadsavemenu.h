@@ -41,6 +41,8 @@ public:
     bool handleMouseDown(int x, int y, int button, const int modKeys);
 
 protected:
+    int historyId_ = -1, historyTitle_ = -1, historySlots_[6] = {};
+    bool history_ = false;
     static const int X_ORIGIN;
     static const int Y_ORIGIN;
     static const size_t NAME_MAX_SIZE;

@@ -5,7 +5,7 @@ if (APPLE)
     enable_language(OBJCXX)
 endif()
 set (FREESYND_VERSION "0.9.0")
-set (FREESYND_RELEASE "${FREESYND_VERSION}-preview.3")
+set (FREESYND_RELEASE "${FREESYND_VERSION}-preview.4")
 
 if (WIN32)
 	# Search the bundled libs directory when using MSVC.

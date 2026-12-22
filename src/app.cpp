@@ -51,6 +51,8 @@
 #include "gfx/screen.h"
 #include "sound/audio.h"
 #include <filesystem>
+#include <algorithm>
+#include <ctime>
 #include "utils/file.h"
 #include "utils/log.h"
 #include "utils/configfile.h"
@@ -569,6 +571,7 @@ void App::run(int start_mission) {
         int diff_ticks = curtick - lasttick;
         menus_.updtSinceMouseDown(diff_ticks);
         menus_.handleEvents();
+        if (!running_) break;
         if (diff_ticks < 30) {
             SDL_Delay(30 - diff_ticks);
             continue;
@@ -588,6 +591,111 @@ void App::run(int start_mission) {
 #endif
 }
 
+namespace {
+auto saveTime(int slot) {
+    std::string path;
+    File::getFullPathForSaveSlot(slot, path);
+    std::error_code ec;
+    auto file = std::filesystem::u8path(path);
+    if (!std::filesystem::is_regular_file(file, ec))
+        return std::filesystem::file_time_type::min();
+    auto stamp = std::filesystem::last_write_time(file, ec);
+    return ec ? std::filesystem::file_time_type::min() : stamp;
+}
+
+std::string datedLabel(std::string label) {
+    std::time_t now = std::time(nullptr);
+    char stamp[20];
+    auto local = std::localtime(&now);
+    if (local && std::strftime(stamp, sizeof stamp, "  %Y-%m-%d %H:%M", local))
+        label += stamp;
+    return label;
+}
+}
+
+std::vector<int> App::saveHistory() const {
+    std::vector<std::pair<std::filesystem::file_time_type, int>> entries;
+    for (int slot = 10; slot <= QuickSlot; ++slot) {
+        auto stamp = saveTime(slot);
+        if (stamp != std::filesystem::file_time_type::min()) entries.emplace_back(stamp, slot);
+    }
+    std::sort(entries.rbegin(), entries.rend());
+    std::vector<int> slots;
+    for (const auto &entry : entries) slots.push_back(entry.second);
+    return slots;
+}
+
+int App::latestSave(bool automaticOnly) const {
+    int latest = -1;
+    auto newest = std::filesystem::file_time_type::min();
+    for (int slot = automaticOnly ? 10 : 0; slot <= (automaticOnly ? 14 : QuickSlot); ++slot) {
+        auto stamp = saveTime(slot);
+        if (stamp != std::filesystem::file_time_type::min() && stamp >= newest) {
+            newest = stamp;
+            latest = slot;
+        }
+    }
+    return latest;
+}
+
+bool App::checkpoint(bool before) {
+    int slot = 10;
+    auto oldest = saveTime(slot);
+    for (int i = 11; i <= 14; ++i) {
+        auto stamp = saveTime(i);
+        if (stamp < oldest) { oldest = stamp; slot = i; }
+    }
+    std::string label = before ? "DEPLOY " : "VICTORY ";
+    label += std::to_string(g_Session.getSelectedBlock().mis_id);
+    if (!saveGameToFile(slot, datedLabel(label))) return false;
+    if (before) retrySlot_ = slot;
+    return true;
+}
+
+bool App::prepareMission() {
+    if (retryRequested_) {
+        retryRequested_ = false;
+        if (!loadGameFromFile(retrySlot_)) return false;
+        g_Session.setSelectedBlockId(retryBlock_);
+        return true;
+    }
+    retrySlot_ = -1;
+    retryBlock_ = g_Session.getSelectedBlockId();
+    if (g_Ctx.preferences.controls[Controls::Autosave] && !checkpoint(true))
+        fprintf(stderr, "Could not create deployment save\n");
+    return true;
+}
+
+bool App::campaignShortcut(Key key, int mods) {
+    if (!(mods & (KMD_CTRL | KMD_GUI)) || key.repeat || !g_Ctx.preferences.controls[Controls::Quick])
+        return false;
+    const bool ko = g_Ctx.currLanguage() == AppContext::KOREAN;
+    if (key.unicode == ',') menus_.gotoMenu(fs_game_menus::kMenuIdConf);
+    else if (key.unicode == 's') {
+        bool saved = saveGameToFile(QuickSlot, datedLabel("QUICK SAVE"));
+        SDL_ShowSimpleMessageBox(saved ? SDL_MESSAGEBOX_INFORMATION : SDL_MESSAGEBOX_ERROR,
+            "OpenSynd", saved ? (ko ? "빠른 저장 완료" : "Quick save complete")
+                             : (ko ? "저장 실패" : "Save failed"), SDL_GetKeyboardFocus());
+    } else if (key.unicode == 'l') {
+        if (g_Ctx.preferences.controls[Controls::Confirm] &&
+            saveTime(QuickSlot) != std::filesystem::file_time_type::min()) {
+            const SDL_MessageBoxButtonData buttons[] = {
+                {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, ko ? "취소" : "Cancel"},
+                {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, ko ? "불러오기" : "Load"}
+            };
+            SDL_MessageBoxData dialog = {SDL_MESSAGEBOX_WARNING, SDL_GetKeyboardFocus(),
+                "OpenSynd", ko ? "빠른 저장을 불러오면 저장하지 않은 진행 상황이 사라집니다." :
+                "Loading the quick save will discard unsaved progress.", 2, buttons, nullptr};
+            int choice = 0;
+            if (SDL_ShowMessageBox(&dialog, &choice) != 0 || choice != 1) return true;
+        }
+        if (loadGameFromFile(QuickSlot)) menus_.gotoMenu(fs_game_menus::kMenuIdMap);
+        else SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "OpenSynd",
+            ko ? "빠른 저장 파일이 없습니다" : "No quick save", SDL_GetKeyboardFocus());
+    } else return false;
+    return true;
+}
+
 bool App::saveGameToFile(int fileSlot, std::string name) {
     LOG(Log::k_FLG_IO, "App", "saveGameToFile", ("Saving %s in slot %d", name.c_str(), fileSlot))
 
@@ -597,7 +705,12 @@ bool App::saveGameToFile(int fileSlot, std::string name) {
     File::getFullPathForSaveSlot(fileSlot, path);
     LOG(Log::k_FLG_IO, "App", "saveGameToFile", ("Saving to file %s", path.c_str()))
 
-    outfile.open_to_overwrite(path.c_str());
+    const auto dest = std::filesystem::u8path(path);
+    std::error_code ec;
+    std::filesystem::create_directories(dest.parent_path(), ec);
+    if (ec) return false;
+    const auto temporary = path + ".tmp";
+    outfile.open_to_overwrite(temporary.c_str());
 
     if (outfile) {
         // write file format version
@@ -623,8 +736,18 @@ bool App::saveGameToFile(int fileSlot, std::string name) {
         // save researches
         // TODO move in sesion saveToFile
         g_Session.researchManager().saveToFile(outfile);
-
-        return true;
+        // Manual slots retain the exact legacy layout. Snapshots also keep
+        // the selected country and tax rates scheduled for the next day.
+        if (fileSlot >= 10) {
+            outfile.write8(g_Session.getSelectedBlockId());
+            for (int i = 0; i < GameSession::NB_MISSION; ++i) {
+                auto &block = g_Session.getBlock(i);
+                outfile.write8(block.tax + block.addToTax);
+            }
+        }
+        if (!outfile.finishWrite()) return false;
+        std::filesystem::rename(std::filesystem::u8path(temporary), dest, ec);
+        return !ec;
     }
 
     return false;
@@ -680,6 +803,15 @@ bool App::loadGameFromFile(int fileSlot) {
 
         // Research
         g_Session.researchManager().loadFromFile(infile, v);
+        if (fileSlot >= 10) {
+            auto block = infile.read8();
+            if (infile) g_Session.setSelectedBlockId(block);
+            for (int i = 0; i < GameSession::NB_MISSION && infile; ++i) {
+                int rate = infile.read8();
+                auto &region = g_Session.getBlock(i);
+                if (infile && rate <= 100) region.addToTax = rate - region.tax;
+            }
+        }
 
         return true;
     }

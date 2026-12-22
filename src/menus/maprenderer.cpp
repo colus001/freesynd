@@ -101,7 +101,7 @@ void MapRenderer::indexRoofs() {
 
 void MapRenderer::updateOccupiedRoofs() {
     std::fill(roofCutoff_.begin(), roofCutoff_.end(), pMap_->maxZ());
-    if (!g_Ctx.preferences.value[Preferences::Cutaway]) return;
+    if (!g_Ctx.preferences.value[Preferences::Cutaway] && !g_Ctx.preferences.foreground) return;
     for (size_t slot = 0; slot < AgentManager::kMaxSlot; ++slot) {
         PedInstance *agent = pMission_->getSquad()->member(slot);
         if (!agent || !agent->isAlive() || agent->map() == -1)
@@ -130,14 +130,18 @@ bool MapRenderer::isCutaway(int x, int y, int z) const {
 /**
  * Draw tiles and map objects.
  */
-void MapRenderer::render(const Point2D &viewport) {
+void MapRenderer::render(const Point2D &viewport, bool markers) {
+    markers_ = markers;
+    drawnAgents_.clear();
     // TODO: list of bugs to fix in rendering
     //  - Some advert panels lack a corner
     TilePoint mtp = pMap_->screenToTilePoint(viewport.x, viewport.y);
     int sw = mtp.tx;
-    int chk = Screen::kScreenWidth / (TILE_WIDTH / 2) + 2
-        + Screen::kScreenHeight / (TILE_HEIGHT / 3) + pMap_->maxZ() * 2;
-    int sh = mtp.ty - 8;
+    const int width = g_Screen.frameWidth();
+    int chk = width / (TILE_WIDTH / 2) + 2
+        + g_Screen.frameHeight() / (TILE_HEIGHT / 3) + pMap_->maxZ() * 2;
+    // Each extra tile width exposes one more row toward the upper right.
+    int sh = mtp.ty - (width - Screen::kScreenPanelWidth + TILE_WIDTH - 1) / TILE_WIDTH;
 
     int shm = sh + chk;
 
@@ -146,13 +150,13 @@ void MapRenderer::render(const Point2D &viewport) {
     listObjectsToDraw(viewport);
     updateOccupiedRoofs();
 
-    int cmw = viewport.x + Screen::kScreenWidth -
+    int cmw = viewport.x + width -
                 Screen::kScreenPanelWidth + 128;
-    int cmh = viewport.y + Screen::kScreenHeight + 128;
+    int cmh = viewport.y + g_Screen.frameHeight() + 128;
     int cmx = viewport.x - Screen::kScreenPanelWidth;
      //  z = 0 - is minimap data and mapdata
     int chky = sh < 0 ? 0 : sh;
-    int zr = shm + pMap_->maxZ() + 1;
+    int zr = chk + pMap_->maxZ() + 1;
     for (int inc = 0; inc < zr; ++inc) {
         int ye = sh + inc;
         int ys = ye - pMap_->maxZ() - 2;
@@ -184,8 +188,21 @@ void MapRenderer::render(const Point2D &viewport) {
                             if (coord_h - viewport.y < 0)
                                 dy = -(coord_h - viewport.y);
                             if (dx < TILE_WIDTH && dy < TILE_HEIGHT) {
-                                p_tile->drawToScreen(screen_w - cmx, coord_h - viewport.y,
-                                                     isCutaway(tile_x, tile_y, tile_z));
+                                const int x = screen_w - cmx, y = coord_h - viewport.y;
+                                const auto &prefs = g_Ctx.preferences;
+                                int mode = Preferences::Original;
+                                if (isCutaway(tile_x, tile_y, tile_z)) {
+                                    mode = prefs.value[Preferences::Cutaway];
+                                } else {
+                                    for (const auto &feet : drawnAgents_) {
+                                        if (p_tile->coversAgent(feet.x - x, feet.y - y)) {
+                                            mode = prefs.foreground;
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (mode != Preferences::Hide)
+                                    p_tile->drawToScreen(x, y, mode == Preferences::Fade);
                             }
                         }
                     }
@@ -290,8 +307,8 @@ bool MapRenderer::isObjectInsideDrawingArea(MapObject *pObject, const Point2D &v
     // of appearance/disappearance of objects on screen. Otherwise they popup when
     // entering the display screen.
     return  objectViewport.x > (viewport.x - TILE_WIDTH / 2) && objectViewport.y > viewport.y &&
-            objectViewport.x <= (viewport.x + Screen::kScreenWidth - Screen::kScreenPanelWidth + 10) &&
-            objectViewport.y <= (viewport.y + Screen::kScreenHeight + pObject->position().tz * 48);
+            objectViewport.x <= (viewport.x + g_Screen.frameWidth() - Screen::kScreenPanelWidth + 10) &&
+            objectViewport.y <= (viewport.y + g_Screen.frameHeight() + pObject->position().tz * 48);
 }
 
 /**
@@ -310,7 +327,26 @@ int MapRenderer::drawObjectsOnTile(const TilePoint & tilePos, const Point2D &scr
         ObjectToDraw *pObj = it->second;
         objectsByTile_.erase(it);
         while(pObj != NULL) {
-            pObj->getObject()->draw(screenPos.x, screenPos.y);
+            auto *object = pObj->getObject();
+            object->draw(screenPos.x, screenPos.y);
+            if (g_Ctx.preferences.foreground &&
+                object->is(MapObject::kNaturePed) && object->map() != -1) {
+                auto *ped = static_cast<PedInstance *>(object);
+                if (ped->isOurAgent() && ped->isAlive()) {
+                    Point2D feet = screenPos;
+                    ped->addOffs(feet.x, feet.y);
+                    drawnAgents_.push_back(feet);
+                }
+            }
+            // Draw in tile order so walls and roofs also obscure the marker.
+            if (markers_ && object->map() != -1) {
+                int x = screenPos.x, y = screenPos.y;
+                object->addOffs(x, y);
+                if (object->is(MapObject::kNatureWeapon))
+                    g_Screen.drawRect(x-4, y+2, 9, 2, 11);
+                else if (object->is(MapObject::kNaturePed) && static_cast<PedInstance *>(object)->isAlive())
+                    g_Screen.drawRect(x-2, y-32, 5, 2, 252);
+            }
             ObjectToDraw *pNext = pObj->getNext();
             pool_.releaseResource(pObj);
             pObj = pNext;
