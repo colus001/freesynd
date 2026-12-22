@@ -2,7 +2,7 @@
 # Build and notarize locally, then publish all platforms from the same commit.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-tag=${1:?Usage: ./scripts/release.sh v0.9.0-preview.4}
+tag=${1:?Usage: ./scripts/release.sh v0.9.0-preview.5}
 sha=$(git rev-parse HEAD)
 repo=$(gh repo view "$(git remote get-url origin)" --json nameWithOwner --jq .nameWithOwner)
 run=$(gh run list --repo "$repo" --workflow desktop.yml --branch master --commit "$sha" \

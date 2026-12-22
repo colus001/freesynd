@@ -90,6 +90,36 @@ Installation inspectInstallation(const std::string &folder) {
     return game;
 }
 
+static bool writeSettings(const std::string &ini, const ConfigFile &conf) {
+    auto dest = fs::u8path(ini);
+    auto temp = dest;
+    temp += ".tmp";
+    std::ofstream out(temp);
+    out << conf;
+    out.close();
+    if (!out) return false;
+    fs::rename(temp, dest);
+    return true;
+}
+
+LanguageResult selectLauncherLanguage(const std::string &ini, int choice) {
+    const auto previous = g_Ctx.currLanguage();
+    if (choice < 0 || choice >= AppContext::LANGUAGE_COUNT ||
+        !g_Ctx.setLanguage(static_cast<AppContext::FS_Lang>(choice)))
+        return LanguageResult::LoadFailed;
+    // The language picker commits independently of the folder and campaign.
+    try {
+        ConfigFile conf(ini);
+        if (conf.read("language", -1) == choice) return LanguageResult::Applied;
+        conf.add("language", choice);
+        if (writeSettings(ini, conf)) return LanguageResult::Applied;
+    } catch (...) {
+        // Keep the displayed language consistent with the last successful save.
+    }
+    g_Ctx.setLanguage(previous);
+    return LanguageResult::SaveFailed;
+}
+
 bool saveInstallation(const std::string &ini, const Installation &game, bool revolt, int language) {
     const auto &campaign = revolt ? game.revolt : game.base;
     if (!campaign.ready()) return false;
@@ -106,15 +136,7 @@ bool saveInstallation(const std::string &ini, const Installation &game, bool rev
         conf.add("data_dir", campaign.directory);
         conf.add("last_campaign", choice);
         conf.add("test_data", false);
-        auto dest = fs::u8path(ini);
-        auto temp = dest;
-        temp += ".tmp";
-        std::ofstream out(temp);
-        out << conf;
-        out.close();
-        if (!out) return false;
-        fs::rename(temp, dest);
-        return true;
+        return writeSettings(ini, conf);
     } catch (...) {
         return false;
     }

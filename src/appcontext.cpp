@@ -156,7 +156,7 @@ AppContext::~AppContext() {
     }
 }
 
-void AppContext::setLanguage(FS_Lang lang) {
+bool AppContext::setLanguage(FS_Lang lang) {
     std::string filename(File::dataFullPath("lang/"));
     switch (lang) {
         case ENGLISH:
@@ -181,11 +181,14 @@ void AppContext::setLanguage(FS_Lang lang) {
     }
 
     try {
-        language_ = new ConfigFile(filename);
+        auto *loaded = new ConfigFile(filename);
+        delete language_;
+        language_ = loaded;
         curr_language_ = lang;
+        return true;
     } catch (...) {
         printf("ERROR : Unable to load language file %s.\n", filename.c_str());
-        language_ = NULL;
+        return false;
     }
 }
 

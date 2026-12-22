@@ -82,17 +82,19 @@ OpenSynd design choices. Never claim frame-accurate parity from disassembly alon
   choice takes priority. When the key is absent, use the primary OS language,
   ignoring region and encoding suffixes. Fall back to English for unsupported
   locales or invalid IDs.
-- The launcher selects the game language before menus load. Save the choice
-  only on successful launch; cancellation must leave the previous settings
-  intact. Keep the macOS setup and campaign pickers (`src/launcher.mm`) and
-  the Windows/Linux launcher (`src/launcher.cpp`) in sync. Preserve direct
-  startup for a previously configured single campaign.
+- Save an explicit launcher language choice immediately, even if the player
+  quits before starting a campaign. Leave folder and campaign settings intact
+  on cancellation. Keep the macOS setup and campaign pickers (`src/launcher.mm`) and
+  the Windows/Linux launcher (`src/launcher.cpp`) in sync. Show campaign
+  selection even for standalone DOS installations. Keep unavailable campaigns
+  unselectable and distinguish missing Plus data from failed verification.
 - In **F1 → General → Language**, Accept saves the selection for the next
   launch. Leaving without accepting discards it. Neither control preset may
   reset the language. Keep the active language separate from the saved choice.
 - Add matching translation keys to all five `data/lang/*.lng` files for new
-  menu text. Some newer controls and launcher messages still use English
-  fallback. Check font coverage and text widths at 640×400, including Hangul
+  menu text. Both launchers share the `LAUNCH_` keys. Refresh launcher labels
+  immediately when the language changes. Some in-game controls still use
+  English fallback. Check font coverage and text widths at 640×400, including Hangul
   and accented characters. Preserve original briefing prices and unlock order
   when translating mission text.
 - Test locale detection, fallback, cancellation, persistence, and the active
