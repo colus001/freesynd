@@ -73,6 +73,10 @@ Menu(m, fs_game_menus::kMenuIdConf, fs_game_menus::kMenuIdMain, "mconfup.dat", "
         values_[i] = addStatic(494, y + 3, 80, "", FontManager::SIZE_2, true);
         increase_[i] = addImageOption(574, y, Sprite::MSPR_RIGHT_ARROW_D, Sprite::MSPR_RIGHT_ARROW_L);
     }
+    languageLabel_ = addStatic(294, 285, "#OPT_LANGUAGE", FontManager::SIZE_2, false);
+    languageLeft_ = addImageOption(424, 282, Sprite::MSPR_LEFT_ARROW_D, Sprite::MSPR_LEFT_ARROW_L);
+    languageValue_ = addStatic(454, 285, 120, "", FontManager::SIZE_2, true);
+    languageRight_ = addImageOption(574, 282, Sprite::MSPR_RIGHT_ARROW_D, Sprite::MSPR_RIGHT_ARROW_L);
     extraLabel_ = addStatic(294, 309, "", FontManager::SIZE_2, false);
     extraLeft_ = addImageOption(464, 306, Sprite::MSPR_LEFT_ARROW_D, Sprite::MSPR_LEFT_ARROW_L);
     extraValue_ = addStatic(494, 309, 80, "", FontManager::SIZE_2, true);
@@ -142,6 +146,12 @@ void ConfMenu::createPanels() {
 void ConfMenu::handleRender(DirtyList &dirtyList) {
     for (int i = 0; i < 7; ++i)
         g_Screen.drawRect(28, 164 + i * 19, 5, 14, i == page_ ? fs_cmn::kColorLightGreen : fs_cmn::kColorDarkGreen);
+    if (page_ == 0) {
+        const char *hints[] = {"LANGUAGE APPLIES ON NEXT LAUNCH", "LANGUE AU PROCHAIN DEMARRAGE",
+                               "LINGUA AL PROSSIMO AVVIO", "SPRACHE AB NAECHSTEM START",
+                               "언어는 다음 실행부터 적용됩니다"};
+        getMenuFont(FontManager::SIZE_1)->drawText(294, 309, hints[g_Ctx.currLanguage()], true);
+    }
     if (page_ == 6)
         getMenuFont(FontManager::SIZE_1)->drawText(294, 279,
             g_Ctx.currLanguage() == AppContext::KOREAN ? "화면 모드는 다음 실행부터 적용됩니다" :
@@ -183,7 +193,13 @@ void ConfMenu::refreshSettings() {
     else getStatic(extraValue_)->setText(pending_.controls[extraSetting()] ? "#OPT_ON" : "#OPT_OFF");
     getOption(extraLeft_)->setVisible(showExtra);
     getOption(extraRight_)->setVisible(showExtra);
-    static const char *general[] = {"#OPT_MUSIC", "#OPT_EFFECTS", "#OPT_UI", "#OPT_SPEED", "#OPT_INTRO", "#OPT_ROOF"};
+    static const char *names[] = {"ENGLISH", "FRANCAIS", "ITALIANO", "DEUTSCH", "한국어"};
+    getStatic(languageLabel_)->setVisible(page_ == 0);
+    getStatic(languageValue_)->setVisible(page_ == 0);
+    getOption(languageLeft_)->setVisible(page_ == 0);
+    getOption(languageRight_)->setVisible(page_ == 0);
+    if (page_ == 0) getStatic(languageValue_)->setText(names[pending_.language]);
+    static const char *general[] = {"#OPT_MUSIC", "#OPT_EFFECTS", "#OPT_UI", "#OPT_SPEED", "#OPT_INTRO"};
     static const char *en[] = {
         "TACTICAL PAUSE","SPEED KEYS","HOTKEYS","DOUBLE TAP","ESC MENU","CONFIRM",
         "SMOOTH PAN","KEYBOARD","MOUSE","EDGE WIDTH","SHIFT BOOST","DOUBLE TAP",
@@ -285,6 +301,13 @@ void ConfMenu::handleAction(const int actionId, void *ctx, const int modKeys) {
                 refreshSettings();
                 return;
             }
+        }
+        if (page_ == 0 && (actionId == languageLeft_ || actionId == languageRight_)) {
+            constexpr int count = AppContext::LANGUAGE_COUNT;
+            const int dir = actionId == languageLeft_ ? -1 : 1;
+            pending_.language = (pending_.language + dir + count) % count;
+            refreshSettings();
+            return;
         }
         if (actionId == extraLeft_ || actionId == extraRight_) {
             if (page_ == 5) {

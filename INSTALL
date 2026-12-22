@@ -226,6 +226,9 @@ Run opensynd --help to see usage information.
     --ini path bypasses the launcher and uses data_dir directly. For Plus,
     use SYNDICAT/DATA or DATADISK/DATA under the desired edition.
     * language: 0:english, 1:français, 2:italiano, 3:deutsch, 4:한국어
+      If unset, the launcher uses the primary system language or English for
+      unsupported locales. Select a game language in the launcher before starting,
+      or use F1 > General > Language, choose Accept and restart OpenSynd.
 
   These sound and display options can also be changed with F1 from the
 main menu. Accept saves the changes. Returning without accepting cancels them.

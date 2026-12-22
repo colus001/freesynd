@@ -31,6 +31,17 @@ public:
         auto original = g_Ctx.preferences;
         assert(original.controls.options == Controls{}.options);
         handleShow();
+        const auto active = g_Ctx.currLanguage();
+        assert(active == original.language);
+        for (int step = 1; step <= AppContext::LANGUAGE_COUNT; ++step) {
+            handleAction(languageRight_, nullptr, 0);
+            assert(pending_.language == (active + step) % AppContext::LANGUAGE_COUNT);
+            const auto name = getStatic(languageValue_)->getText();
+            assert(!name.empty() && getMenuFont(FontManager::SIZE_2)->textWidth(name.c_str(), false) <= 120);
+        }
+        handleAction(languageLeft_, nullptr, 0);
+        const int chosen = pending_.language;
+        assert(chosen != active);
         assert(!pending_.integerScale);
         handleAction(pages_[6], nullptr, 0);
         handleAction(increase_[4], nullptr, 0);
@@ -46,6 +57,7 @@ public:
         assert(pending_.controls[Controls::EnemyArrows]);
         assert(pending_.controls[Controls::ClickMarker]);
         handleAction(classic_, nullptr, 0);
+        assert(pending_.language == chosen);
         assert(!pending_.foreground && !pending_.value[Preferences::Cutaway]);
         assert(pending_.controls.options == original.controls.options);
         handleAction(pages_[4], nullptr, 0);
@@ -62,6 +74,7 @@ public:
         handleAction(modern_, nullptr, 0);
         assert(g_App.gameSounds().getVolume() == 60 * 128 / 100);
         handleLeave();
+        assert(g_Ctx.preferences.language == active && ConfigFile(ini).read("language", -1) == active);
         assert(!g_Ctx.preferences.integerScale);
         assert(!g_Ctx.preferences.controls[Controls::Tactical]);
         assert(g_App.gameSounds().getVolume() == 70 * 128 / 100);
@@ -69,6 +82,8 @@ public:
         handleAction(pages_[6], nullptr, 0);
         handleAction(increase_[3], nullptr, 0);
         handleAction(pages_[0], nullptr, 0);
+        assert(pending_.language == active);
+        handleAction(languageLeft_, nullptr, 0);
         for (int i = 0; i < Preferences::Cutaway; ++i)
             handleAction(decrease_[i], nullptr, 0);
         handleAction(decrease_[Preferences::Transition], nullptr, 0);
@@ -92,6 +107,12 @@ public:
         handleAction(acceptButId_, nullptr, 0);
         Preferences loaded;
         loaded.read(ConfigFile(ini));
+        assert(loaded.language == chosen && g_Ctx.currLanguage() == active);
+        ConfigFile invalid(ini);
+        invalid.add("language", 99);
+        Preferences fallback;
+        fallback.read(invalid);
+        assert(fallback.language == AppContext::ENGLISH);
         assert(loaded.integerScale && g_Ctx.preferences.integerScale);
         assert((loaded.value == std::array<int, 6>{40, 60, 10, 0, 1, 2}));
         assert(loaded.foreground == 1);

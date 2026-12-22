@@ -45,6 +45,12 @@ void checkMacFullscreen(SDL_Window *window) {
 int launcherSmoke(const char *ini, const char *operation) {
     @autoreleasepool {
         ConfigFile conf(ini);
+        assert(opensynd::languageForLocale("KO_kr.UTF-8") == AppContext::KOREAN);
+        assert(opensynd::languageForLocale("fr-CA") == AppContext::FRENCH);
+        assert(opensynd::languageForLocale("it") == AppContext::ITALIAN);
+        assert(opensynd::languageForLocale("de_AT") == AppContext::GERMAN);
+        assert(opensynd::languageForLocale("ja-JP") == AppContext::ENGLISH);
+        const int initial = conf.read("language", opensynd::systemLanguage());
         File::setOurDataPath(conf.read<std::string>("freesynd_data_dir") + "/");
         std::string action(operation);
         if (action == "scan") {
@@ -55,13 +61,26 @@ int launcherSmoke(const char *ini, const char *operation) {
             return 0;
         }
         __block bool clicked = false;
+        __block bool changed = false;
         NSString *title = action == "revolt" ? @"American Revolt" : @"Syndicate";
         BOOL cancel = action == "cancel" || action == "retry";
         NSTimer *timer = [NSTimer timerWithTimeInterval:0.15 repeats:YES block:^(NSTimer *timer) {
             NSWindow *window = NSApp.modalWindow;
             if (!window || clicked) return;
+            NSPopUpButton *picker = nil;
+            for (NSView *view in window.contentView.subviews)
+                if ([view isKindOfClass:NSPopUpButton.class]) picker = (NSPopUpButton *)view;
+            if (!picker) return; // The optional progress panel has no language control.
+            assert(picker.numberOfItems == 5);
+            assert(picker.indexOfSelectedItem == (changed ? 0 : initial));
+            if (!changed && (action == "language" || cancel)) {
+                changed = true;
+                [picker selectItemAtIndex:0];
+                [picker sendAction:picker.action to:picker.target];
+                return;
+            }
             for (NSView *view in window.contentView.subviews) {
-                if (![view isKindOfClass:NSButton.class]) continue;
+                if (view == picker || ![view isKindOfClass:NSButton.class]) continue;
                 NSButton *button = (NSButton *)view;
                 assert(button.focusRingType == NSFocusRingTypeNone);
                 if (cancel ? button.tag != 10 : ![button.title isEqual:title]) continue;
@@ -86,6 +105,8 @@ int launcherSmoke(const char *ini, const char *operation) {
         assert(initialized == !cancel);
         assert(clicked == (action != "direct"));
         if (initialized) {
+            assert(g_Ctx.currLanguage() == (changed ? 0 : initial));
+            assert(ConfigFile(ini).read("language", -1) == g_Ctx.currLanguage());
             assert(File::isRevolt() == (action == "revolt"));
             NSMenu *menu = NSApp.mainMenu.itemArray.firstObject.submenu;
             bool found = false;

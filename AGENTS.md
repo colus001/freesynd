@@ -8,8 +8,9 @@ for dependencies, data layouts, configuration, and campaign limitations.
 ## Working with the maintainer
 
 - Communicate in Korean unless asked otherwise. Keep this guide in English.
-- Write the README and public release notes in English. Use OpenSynd as the
-  project name and credit FreeSynd as the upstream engine.
+- Keep `README.md` and public release notes in English, with a matching Korean
+  guide in `README.ko.md`. Use OpenSynd as the project name and credit FreeSynd
+  as the upstream engine.
 - Check `git status --short` before editing. This checkout may contain substantial
   unfinished work, including untracked source files. Preserve it. Review new files
   separately because `git diff` omits untracked files.
@@ -73,6 +74,31 @@ OpenSynd design choices. Never claim frame-accurate parity from disassembly alon
   from manual slots. Quick saves and retries restore campaign state; full
   mid-mission restoration remains unfinished. Keep installation selection in
   the launcher. American Revolt support is experimental.
+
+## Language support
+
+- Preserve the `freesynd.ini` language IDs: `0` English, `1` French, `2` Italian,
+  `3` German, `4` Korean. Keep `language` unset in the bundled defaults. A saved
+  choice takes priority. When the key is absent, use the primary OS language,
+  ignoring region and encoding suffixes. Fall back to English for unsupported
+  locales or invalid IDs.
+- The launcher selects the game language before menus load. Save the choice
+  only on successful launch; cancellation must leave the previous settings
+  intact. Keep the macOS setup and campaign pickers (`src/launcher.mm`) and
+  the Windows/Linux launcher (`src/launcher.cpp`) in sync. Preserve direct
+  startup for a previously configured single campaign.
+- In **F1 → General → Language**, Accept saves the selection for the next
+  launch. Leaving without accepting discards it. Neither control preset may
+  reset the language. Keep the active language separate from the saved choice.
+- Add matching translation keys to all five `data/lang/*.lng` files for new
+  menu text. Some newer controls and launcher messages still use English
+  fallback. Check font coverage and text widths at 640×400, including Hangul
+  and accented characters. Preserve original briefing prices and unlock order
+  when translating mission text.
+- Test locale detection, fallback, cancellation, persistence, and the active
+  language after launch in `tests/launcher_smoke.{mm,py}`. Cover F1 selection,
+  preset changes, and save/reload in `tests/campaign_smoke.cpp`. Report which
+  platform launchers were actually exercised.
 
 ## Where to look
 

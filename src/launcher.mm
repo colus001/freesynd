@@ -3,9 +3,17 @@
 #include <SDL_hints.h>
 #include <future>
 #include "installation.h"
+#include "appcontext.h"
 #include "utils/configfile.h"
 
 using namespace opensynd;
+
+int opensynd::systemLanguage() {
+    @autoreleasepool {
+        NSString *locale = NSLocale.preferredLanguages.firstObject ?: @"en";
+        return languageForLocale(locale.UTF8String);
+    }
+}
 
 // The green button normally zooms a resizable SDL window, leaving the
 // title bar in place. Use the same desktop fullscreen as the game keys.
@@ -94,7 +102,7 @@ static NSString *text(const std::string &value) {
 }
 @end
 
-enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Dropped };
+enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Dropped, LanguageChanged };
 
 @interface SetupPanel : NSPanel <NSWindowDelegate>
 @property(copy) NSString *dropped;
@@ -157,6 +165,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
     BOOL korean;
     BOOL preferRevolt;
 }
+@property(nonatomic) int language;
 - (BOOL)choose:(BOOL)force duringGame:(BOOL)duringGame;
 @end
 
@@ -164,7 +173,6 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
 - (instancetype)initWithConfig:(const std::string &)path {
     if ((self = [super init])) {
         ini = path;
-        korean = [NSLocale.preferredLanguages.firstObject hasPrefix:@"ko"];
         panel = [[SetupPanel alloc] initWithContentRect:NSMakeRect(0, 0, 570, 430)
             styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskFullSizeContentView
             backing:NSBackingStoreBuffered defer:NO];
@@ -277,11 +285,31 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
     return work.get();
 }
 
+- (void)changeLanguage:(NSPopUpButton *)sender {
+    self.language = (int)sender.indexOfSelectedItem;
+    korean = self.language == AppContext::KOREAN;
+    [NSApp stopModalWithCode:LanguageChanged];
+}
+
+- (void)addLanguagePicker {
+    NSString *label = korean ? @"게임 언어" : @"Game language";
+    [self label:label frame:NSMakeRect(385, 368, 145, 20) size:12 tint:0xadc0e2];
+    NSPopUpButton *picker = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(382, 332, 151, 30)
+                                                     pullsDown:NO];
+    [picker addItemsWithTitles:@[@"English", @"Français", @"Italiano", @"Deutsch", @"한국어"]];
+    [picker selectItemAtIndex:self.language];
+    picker.accessibilityLabel = label;
+    picker.target = self;
+    picker.action = @selector(changeLanguage:);
+    [panel.contentView addSubview:picker];
+}
+
 - (NSInteger)setup:(const Installation &)game folder:(NSString *)folder duringGame:(BOOL)running {
     BOOL retry = folder.length > 0 && !game.available();
     [self header:retry ? (korean ? @"게임 데이터를 확인할 수 없습니다" : @"Game data unavailable")
                        : (korean ? @"게임 폴더를 연결하세요" : @"Connect your game folder")];
     panel.allowDrop = YES;
+    if (!running) [self addLanguagePicker];
     [self label:retry ? [self problem:game.base.failed() ? game.base.check : game.revolt.check]
                       : (korean ? @"Syndicate 또는 Syndicate Plus 원작 데이터가 필요합니다."
                                 : @"Original Syndicate or Syndicate Plus files are required.")
@@ -316,6 +344,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
 
 - (NSInteger)campaign:(const Installation &)game {
     [self header:korean ? @"캠페인 선택" : @"Select a campaign"];
+    [self addLanguagePicker];
     NSString *format = game.base.check.edition == "Plus SB16" &&
         game.revolt.check.edition == "American Revolt SB16" ? @"Syndicate Plus  ·  SB16" : @"Syndicate Plus";
     [self label:format frame:NSMakeRect(40, 212, 490, 28) size:14 tint:0xbff856];
@@ -349,6 +378,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
 }
 
 - (BOOL)selectInstallation:(BOOL)force duringGame:(BOOL)running {
+    korean = self.language == AppContext::KOREAN;
     ConfigFile conf(ini);
     std::string previous = conf.read("data_dir", std::string());
     NSString *folder = text(conf.read("game_root", previous));
@@ -386,6 +416,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
                 action = answer == NSAlertSecondButtonReturn ? Browse : (game.base.ready() ? Base : Revolt);
             } else action = game.selectRevolt(preferRevolt) ? Revolt : Base;
         }
+        if (action == LanguageChanged) continue;
         if (action == Help) {
             [self message:korean ? @"게임 데이터 설치" : @"Installing game data"
                    detail:korean ? @"보유한 게임을 먼저 설치하거나 압축을 푸세요. 본편은 DATA 폴더, Plus는 SYNDICAT과 DATADISK가 있는 상위 폴더를 선택하세요. 세이브 파일은 별도로 보관됩니다."
@@ -408,7 +439,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
                 game = [self scan:folder];
                 continue;
             }
-            if (!saveInstallation(ini, game, expansion)) {
+            if (!saveInstallation(ini, game, expansion, running ? -1 : self.language)) {
                 [self message:korean ? @"설정을 저장할 수 없습니다" : @"Could not save settings" detail:text(ini)];
                 return NO;
             }
@@ -493,14 +524,16 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
 
 static GameSetup *launcher;
 
-bool opensynd::startLauncher(const std::string &ini) {
+bool opensynd::startLauncher(const std::string &ini, int &language) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         [NSApp activateIgnoringOtherApps:YES];
         launcher = [[GameSetup alloc] initWithConfig:ini];
+        launcher.language = language;
         BOOL force = (NSEvent.modifierFlags & NSEventModifierFlagOption) != 0;
         BOOL success = [launcher choose:force duringGame:NO];
+        if (success) language = launcher.language;
         [launcher hide];
         return success;
     }

@@ -22,8 +22,10 @@ struct Installation {
 };
 
 Installation inspectInstallation(const std::string &folder);
-bool saveInstallation(const std::string &ini, const Installation &game, bool revolt);
-bool startLauncher(const std::string &ini);
+int languageForLocale(const std::string &locale);
+int systemLanguage();
+bool saveInstallation(const std::string &ini, const Installation &game, bool revolt, int language);
+bool startLauncher(const std::string &ini, int &language);
 void installGameMenu();
 
 }
