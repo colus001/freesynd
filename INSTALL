@@ -14,10 +14,10 @@ to verify that required files are present and are correct.
   Select the game folder on first launch. macOS also supports dropping it
 onto the setup window. For Plus, select the folder containing SYNDICAT and DATADISK.
 OpenSynd checks each campaign independently and prefers valid Sound Blaster
-16 data if available. With both campaigns installed, press 1 for Syndicate
-or 2 for American Revolt. The last choice is focused on the next launch.
-With just one valid campaign, the game opens directly unless errors need
-your attention. Syndicate Wars is unsupported.
+    16 data if available. The launcher shows campaign selection even for the
+    standalone DOS game. Choose Change Folder to connect Syndicate Plus for
+    American Revolt. On macOS, press 1 for Syndicate or 2 for American Revolt
+    when available. Syndicate Wars is unsupported.
 
   If an installation moves, reconnect the drive or select the new location.
 On macOS, hold Option during startup to reopen setup. The OpenSynd
@@ -80,7 +80,7 @@ Install and Run OpenSynd
     * Linux Installation
     ------------------
       Ubuntu 24.04: in the download folder run
-        sudo apt install ./OpenSynd-0.9.0-preview.4-linux-$(dpkg --print-architecture).deb
+        sudo apt install ./OpenSynd-0.9.0-preview.5-linux-$(dpkg --print-architecture).deb
       Start opensynd from the Games menu or a terminal. Install zenity when
       building from source to enable the graphical folder picker.
 
@@ -171,7 +171,7 @@ Install and Run OpenSynd
 
     From a clean checkout matching origin/master, run:
 
-        ./scripts/release.sh v0.9.0-preview.4
+        ./scripts/release.sh v0.9.0-preview.5
 
     Use the tag matching FREESYND_RELEASE. The script signs and notarizes a
     Universal Mac build locally, combines it with the Windows and Linux

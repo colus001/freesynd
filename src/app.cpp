@@ -259,12 +259,19 @@ bool App::initialize(const std::string& iniPath, bool interactive) {
     LOG(Log::k_FLG_INFO, "App", "initialize", ("testing original Syndicate data..."))
     // Explicit -i and the smoke tests use the exact requested campaign.
     auto &language = context_->preferences.language;
+    if (!context_->setLanguage(static_cast<AppContext::FS_Lang>(language))) {
+        if (!context_->setLanguage(AppContext::ENGLISH)) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "OpenSynd",
+                "Cannot load language files. Reinstall OpenSynd or check freesynd_data_dir.", nullptr);
+            return false;
+        }
+        language = AppContext::ENGLISH;
+    }
     if (interactive ? !opensynd::startLauncher(iniPath, language) : !File::verifyOriginalData()) {
         LOG(Log::k_FLG_GFX, "App", "initialize", ("failed to test original Syndicate data..."))
         return false;
     }
 
-    context_->setLanguage(static_cast<AppContext::FS_Lang>(language));
     LOG(Log::k_FLG_INFO, "App", "initialize", ("initializing system..."))
     if (!system_->initialize(context_->isFullScreen(), context_->windowScale)) {
         return false;

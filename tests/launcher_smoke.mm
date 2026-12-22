@@ -61,9 +61,10 @@ int launcherSmoke(const char *ini, const char *operation) {
             return 0;
         }
         __block bool clicked = false;
-        __block bool changed = false;
+        __block int current = initial;
+        __block int switches = 0;
         NSString *title = action == "revolt" ? @"American Revolt" : @"Syndicate";
-        BOOL cancel = action == "cancel" || action == "retry";
+        BOOL cancel = action == "cancel" || action == "retry" || action == "language-quit";
         NSTimer *timer = [NSTimer timerWithTimeInterval:0.15 repeats:YES block:^(NSTimer *timer) {
             NSWindow *window = NSApp.modalWindow;
             if (!window || clicked) return;
@@ -72,12 +73,38 @@ int launcherSmoke(const char *ini, const char *operation) {
                 if ([view isKindOfClass:NSPopUpButton.class]) picker = (NSPopUpButton *)view;
             if (!picker) return; // The optional progress panel has no language control.
             assert(picker.numberOfItems == 5);
-            assert(picker.indexOfSelectedItem == (changed ? 0 : initial));
-            if (!changed && (action == "language" || cancel)) {
-                changed = true;
-                [picker selectItemAtIndex:0];
+            assert(picker.indexOfSelectedItem == current);
+            NSArray *labels = @[@"Game language", @"Langue du jeu", @"Lingua del gioco", @"Spielsprache", @"게임 언어"];
+            NSArray *quit = @[@"Quit", @"Quitter", @"Esci", @"Beenden", @"종료"];
+            assert([picker.accessibilityLabel isEqual:labels[current]]);
+            NSButton *exitButton = (NSButton *)[window.contentView viewWithTag:10];
+            assert([exitButton.title isEqual:quit[current]]);
+            if (action == "language-quit" && switches == 0) {
+                ++switches;
+                current = AppContext::GERMAN;
+                [picker selectItemAtIndex:current];
                 [picker sendAction:picker.action to:picker.target];
+                assert(ConfigFile(ini).read("language", -1) == current);
                 return;
+            }
+            if ((action == "language" || action == "retry") && switches < 4) {
+                current = ++switches % 4;
+                [picker selectItemAtIndex:current];
+                [picker sendAction:picker.action to:picker.target];
+                assert(ConfigFile(ini).read("language", -1) == current);
+                return;
+            }
+            if (action == "dos" || action == "damaged") {
+                NSButton *base = (NSButton *)[window.contentView viewWithTag:14];
+                NSButton *expansion = (NSButton *)[window.contentView viewWithTag:15];
+                assert(base.enabled && window.firstResponder == base);
+                assert(expansion && !expansion.enabled && !expansion.acceptsFirstResponder);
+                if (action == "dos") assert([expansion.toolTip containsString:@"Syndicate Plus"]);
+                else assert([expansion.toolTip.lowercaseString containsString:@"col01.dat"]);
+                [window sendEvent:[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+                    modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil
+                    characters:@"2" charactersIgnoringModifiers:@"2" isARepeat:NO keyCode:19]];
+                assert(window.firstResponder == base);
             }
             for (NSView *view in window.contentView.subviews) {
                 if (view == picker || ![view isKindOfClass:NSButton.class]) continue;
@@ -103,15 +130,18 @@ int launcherSmoke(const char *ini, const char *operation) {
         bool initialized = app.initialize(ini, true);
         [timer invalidate];
         assert(initialized == !cancel);
-        assert(clicked == (action != "direct"));
+        assert(clicked);
         if (initialized) {
-            assert(g_Ctx.currLanguage() == (changed ? 0 : initial));
+            assert(g_Ctx.currLanguage() == current);
             assert(ConfigFile(ini).read("language", -1) == g_Ctx.currLanguage());
             assert(File::isRevolt() == (action == "revolt"));
             NSMenu *menu = NSApp.mainMenu.itemArray.firstObject.submenu;
             bool found = false;
             for (NSMenuItem *item in menu.itemArray)
-                if (item.action == @selector(changeFolder:)) found = true;
+                if (item.action == @selector(changeFolder:)) {
+                    assert([item.title isEqual:[NSString stringWithUTF8String:g_Ctx.getMessage("LAUNCH_CHANGE_GAME").c_str()]]);
+                    found = true;
+                }
             assert(found);
         }
         app.destroy();

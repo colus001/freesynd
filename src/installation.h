@@ -24,6 +24,8 @@ struct Installation {
 Installation inspectInstallation(const std::string &folder);
 int languageForLocale(const std::string &locale);
 int systemLanguage();
+enum class LanguageResult { Applied, LoadFailed, SaveFailed };
+LanguageResult selectLauncherLanguage(const std::string &ini, int choice);
 bool saveInstallation(const std::string &ini, const Installation &game, bool revolt, int language);
 bool startLauncher(const std::string &ini, int &language);
 void installGameMenu();

@@ -28,12 +28,12 @@ sudo apt install ./OpenSynd-*-linux-$(dpkg --print-architecture).deb
 ### First launch
 
 1. **Syndicate:** Select the original `DATA` folder. **Syndicate Plus:** Select the parent folder containing both `SYNDICAT` and `DATADISK`.
-2. If both campaigns are installed, press `1` for **Syndicate** or `2` for **American Revolt**. On macOS, hold `Option` at launch to choose a different installation.
+2. Choose a campaign at startup. With the standalone DOS game, **Syndicate** is available and **American Revolt** requires Syndicate Plus. Use **Change Folder** to select a Plus installation. On macOS, `1` and `2` select available campaigns.
 3. Start with **Classic**, the default, or choose **F1 → Modern → Accept** on the main menu. You can also change individual settings. Selecting a preset resets combat keys and building visibility while keeping volume and integer scaling preferences.
 
 **Language:** On first launch, OpenSynd uses your primary OS language if it is English, French, Italian, German, or Korean. Otherwise it starts in English. Existing language settings take priority.
 
-Choose **Game language** in the Mac setup or campaign window, or **Language** in the Windows/Linux launcher. Your selection applies when you start the game. With one campaign already configured, the launcher normally skips straight to the game. To change languages later, use **F1 → General → Language**, select **Accept**, and restart. Some newer options appear in English in the French, Italian, and German interfaces.
+Choose **Game language** in the launcher. Your choice takes effect immediately and is saved even if you quit before starting a campaign. To change languages later, use **F1 → General → Language**, select **Accept**, and restart. Some newer in-game options appear in English in the French, Italian, and German interfaces.
 
 American Revolt single-player support is experimental. Multiplayer, expansion-exclusive equipment, and Syndicate Wars are unsupported.
 

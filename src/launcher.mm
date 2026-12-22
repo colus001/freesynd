@@ -61,6 +61,10 @@ static NSString *text(const std::string &value) {
     return [NSString stringWithUTF8String:value.c_str()] ?: @"";
 }
 
+static NSString *labelText(const char *key) {
+    return text(g_Ctx.getMessage(std::string("LAUNCH_") + key));
+}
+
 // Native controls retain keyboard navigation and VoiceOver button semantics.
 @interface LaunchButton : NSButton
 @property unsigned accent;
@@ -68,7 +72,7 @@ static NSString *text(const std::string &value) {
 @end
 
 @implementation LaunchButton
-- (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)acceptsFirstResponder { return self.enabled; }
 - (BOOL)becomeFirstResponder { self.needsDisplay = YES; return [super becomeFirstResponder]; }
 - (BOOL)resignFirstResponder { self.needsDisplay = YES; return [super resignFirstResponder]; }
 - (void)keyDown:(NSEvent *)event {
@@ -80,20 +84,20 @@ static NSString *text(const std::string &value) {
     BOOL focus = self.window.firstResponder == self;
     NSBezierPath *shape = [NSBezierPath bezierPathWithRoundedRect:NSInsetRect(self.bounds, 1, 1)
                                                         xRadius:10 yRadius:10];
-    [color(self.highlighted ? 0x30467b : card ? 0x141e38 : self.accent) setFill];
+    [color(!self.enabled ? 0x111624 : self.highlighted ? 0x30467b : card ? 0x141e38 : self.accent) setFill];
     [shape fill];
     [color(focus ? 0xc0ff49 : card ? 0x33486a : self.accent) setStroke];
     shape.lineWidth = focus ? 2 : 1;
     [shape stroke];
     NSDictionary *style = @{NSFontAttributeName:[NSFont systemFontOfSize:card ? 19 : 14
                                                                    weight:NSFontWeightSemibold],
-                            NSForegroundColorAttributeName:NSColor.whiteColor};
+                            NSForegroundColorAttributeName:self.enabled ? NSColor.whiteColor : color(0x8993a7)};
     NSSize size = [self.title sizeWithAttributes:style];
     [self.title drawAtPoint:NSMakePoint(card ? 19 : (self.bounds.size.width-size.width)/2,
                                       card ? 44 : (self.bounds.size.height-size.height)/2)
              withAttributes:style];
     if (card) {
-        [color(self.accent) setFill];
+        [color(self.enabled ? self.accent : 0x606b80) setFill];
         NSRectFill(NSMakeRect(20, 22, 34, 4));
         [self.detail drawAtPoint:NSMakePoint(20, 80)
                   withAttributes:@{NSFontAttributeName:[NSFont systemFontOfSize:13],
@@ -120,6 +124,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
         }
         for (NSView *view in self.contentView.subviews) {
             if (![view isKindOfClass:LaunchButton.class]) continue;
+            if (![(LaunchButton *)view isEnabled]) continue;
             if (view.tag != Base && view.tag != Revolt) continue;
             BOOL first = view.tag == Base;
             if (event.keyCode == (first ? 123 : 124)) {
@@ -162,7 +167,6 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
 @interface GameSetup : NSObject {
     std::string ini;
     SetupPanel *panel;
-    BOOL korean;
     BOOL preferRevolt;
 }
 @property(nonatomic) int language;
@@ -250,18 +254,14 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
     NSString *reason;
     switch (check.issue) {
         case File::DataIssue::Access:
-            reason = korean ? @"읽기 권한을 확인하세요." : @"Check read permissions."; break;
+            reason = labelText("ACCESS"); break;
         case File::DataIssue::Missing:
             reason = check.filename.empty()
-                ? (korean ? @"폴더가 이동되었거나 드라이브가 연결되지 않았습니다."
-                          : @"Folder moved or drive disconnected.")
-                : (korean ? @"필수 파일이 없습니다." : @"Required file missing."); break;
+                ? labelText("MOVED") : labelText("MISSING"); break;
         case File::DataIssue::Incompatible:
-            reason = korean ? @"파일이 손상되었거나 버전이 맞지 않습니다."
-                            : @"Damaged file or incompatible edition."; break;
+            reason = labelText("DAMAGED"); break;
         default:
-            return korean ? @"Syndicate 또는 Syndicate Plus 설치 폴더를 선택하세요."
-                          : @"Choose your Syndicate or Syndicate Plus installation.";
+            return labelText("SELECT");
     }
     return [NSString stringWithFormat:@"%@  %@", reason, text(check.filename)];
 }
@@ -271,7 +271,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
     std::string path(folder.fileSystemRepresentation);
     auto work = std::async(std::launch::async, inspectInstallation, path);
     if (work.wait_for(std::chrono::milliseconds(200)) != std::future_status::ready) {
-        [self header:korean ? @"게임 데이터 확인 중…" : @"Checking game data…"];
+        [self header:labelText("SCANNING")];
         NSProgressIndicator *bar = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(40, 183, 490, 20)];
         bar.indeterminate = YES;
         [panel.contentView addSubview:bar];
@@ -286,13 +286,20 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
 }
 
 - (void)changeLanguage:(NSPopUpButton *)sender {
+    const auto result = selectLauncherLanguage(ini, (int)sender.indexOfSelectedItem);
+    if (result != LanguageResult::Applied) {
+        [sender selectItemAtIndex:self.language];
+        if (result == LanguageResult::SaveFailed)
+            [self message:labelText("SAVE_ERROR") detail:text(ini)];
+        else [self damaged];
+        return;
+    }
     self.language = (int)sender.indexOfSelectedItem;
-    korean = self.language == AppContext::KOREAN;
     [NSApp stopModalWithCode:LanguageChanged];
 }
 
 - (void)addLanguagePicker {
-    NSString *label = korean ? @"게임 언어" : @"Game language";
+    NSString *label = labelText("LANGUAGE");
     [self label:label frame:NSMakeRect(385, 368, 145, 20) size:12 tint:0xadc0e2];
     NSPopUpButton *picker = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(382, 332, 151, 30)
                                                      pullsDown:NO];
@@ -306,13 +313,11 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
 
 - (NSInteger)setup:(const Installation &)game folder:(NSString *)folder duringGame:(BOOL)running {
     BOOL retry = folder.length > 0 && !game.available();
-    [self header:retry ? (korean ? @"게임 데이터를 확인할 수 없습니다" : @"Game data unavailable")
-                       : (korean ? @"게임 폴더를 연결하세요" : @"Connect your game folder")];
+    [self header:labelText(retry ? "UNAVAILABLE" : "CONNECT")];
     panel.allowDrop = YES;
     if (!running) [self addLanguagePicker];
     [self label:retry ? [self problem:game.base.failed() ? game.base.check : game.revolt.check]
-                      : (korean ? @"Syndicate 또는 Syndicate Plus 원작 데이터가 필요합니다."
-                                : @"Original Syndicate or Syndicate Plus files are required.")
+                      : labelText("REQUIRED")
           frame:NSMakeRect(40, 203, 490, 40) size:14 tint:retry ? 0xffbb76 : 0xc5d0eb];
     if (retry) {
         [self label:[folder stringByAbbreviatingWithTildeInPath]
@@ -324,46 +329,57 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
         folderIcon.contentTintColor = color(0xbff856);
         folderIcon.imageScaling = NSImageScaleProportionallyUpOrDown;
         [panel.contentView addSubview:folderIcon];
-        [self label:korean ? @"설치 폴더를 이 창에 끌어 놓거나 직접 선택하세요."
-                           : @"Drop the installation folder here or choose it below."
+        [self label:labelText("DROP")
               frame:NSMakeRect(82, 152, 450, 30) size:14 tint:0xadc0e2];
     }
-    LaunchButton *browse = [self button:korean ? @"폴더 선택…" : @"Choose Folder…"
+    LaunchButton *browse = [self button:labelText("BROWSE")
         action:Browse frame:NSMakeRect(40, 99, retry ? 315 : 490, 46) tint:0x2452d4];
     panel.initialFirstResponder = browse;
     [panel makeFirstResponder:browse];
     if (retry)
-        [self button:korean ? @"다시 시도" : @"Retry" action:Retry
+        [self button:labelText("RETRY") action:Retry
               frame:NSMakeRect(365, 99, 165, 46) tint:0x233356];
-    [self button:korean ? @"설치 방법" : @"How to Install" action:Help
+    [self button:labelText("HELP") action:Help
           frame:NSMakeRect(40, 30, 145, 36) tint:0x192540];
-    [self button:running || game.available() ? (korean ? @"취소" : @"Cancel") : (korean ? @"종료" : @"Quit")
+    [self button:labelText(running || game.available() ? "CANCEL" : "QUIT")
           action:Cancel frame:NSMakeRect(435, 30, 95, 36) tint:0x192540];
     return [NSApp runModalForWindow:panel];
 }
 
 - (NSInteger)campaign:(const Installation &)game {
-    [self header:korean ? @"캠페인 선택" : @"Select a campaign"];
+    [self header:labelText("CAMPAIGN")];
     [self addLanguagePicker];
     NSString *format = game.base.check.edition == "Plus SB16" &&
         game.revolt.check.edition == "American Revolt SB16" ? @"Syndicate Plus  ·  SB16" : @"Syndicate Plus";
+    if (!game.both()) format = game.base.ready() ? text(game.base.check.edition) : text(game.revolt.check.edition);
     [self label:format frame:NSMakeRect(40, 212, 490, 28) size:14 tint:0xbff856];
     LaunchButton *base = [self button:@"Syndicate" action:Base
         frame:NSMakeRect(40, 92, 239, 116) tint:0x5285ff];
-    base.detail = korean ? @"본편  ·  50개 미션" : @"Original  ·  50 missions";
+    base.detail = labelText("BASE");
     LaunchButton *expansion = [self button:@"American Revolt" action:Revolt
         frame:NSMakeRect(291, 92, 239, 116) tint:0xbff856];
-    expansion.detail = korean ? @"확장팩  ·  21개 미션  ·  실험적" : @"21 missions  ·  Experimental";
+    expansion.detail = labelText("REVOLT");
     for (LaunchButton *button in @[base, expansion]) {
-        button.accessibilityHelp = button.detail;
-        button.toolTip = text(button == base ? game.base.check.edition : game.revolt.check.edition);
+        const auto &campaign = button == base ? game.base : game.revolt;
+        button.enabled = campaign.ready();
+        if (!button.enabled) {
+            if (campaign.failed())
+                button.detail = labelText("CHECK");
+            else if (button == expansion)
+                button.detail = labelText("PLUS");
+            else
+                button.detail = labelText("NEED_BASE");
+        }
+        button.toolTip = campaign.failed() ? [self problem:campaign.check] :
+                         button.enabled ? text(campaign.check.edition) : button.detail;
+        button.accessibilityHelp = button.enabled ? button.detail : button.toolTip;
     }
-    LaunchButton *focus = preferRevolt ? expansion : base;
+    LaunchButton *focus = game.selectRevolt(preferRevolt) ? expansion : base;
     panel.initialFirstResponder = focus;
     [panel makeFirstResponder:focus];
-    [self button:korean ? @"게임 폴더 변경…" : @"Change Folder…" action:Browse
+    [self button:labelText("CHANGE") action:Browse
           frame:NSMakeRect(40, 30, 165, 36) tint:0x192540];
-    [self button:korean ? @"종료" : @"Quit" action:Cancel
+    [self button:labelText("QUIT") action:Cancel
           frame:NSMakeRect(435, 30, 95, 36) tint:0x192540];
     return [NSApp runModalForWindow:panel];
 }
@@ -372,13 +388,12 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
     try {
         return [self selectInstallation:force duringGame:running];
     } catch (...) {
-        [self message:korean ? @"게임 설정을 읽을 수 없습니다." : @"Cannot read game settings." detail:text(ini)];
+        [self message:labelText("READ_ERROR") detail:text(ini)];
         return NO;
     }
 }
 
 - (BOOL)selectInstallation:(BOOL)force duringGame:(BOOL)running {
-    korean = self.language == AppContext::KOREAN;
     ConfigFile conf(ini);
     std::string previous = conf.read("data_dir", std::string());
     NSString *folder = text(conf.read("game_root", previous));
@@ -401,7 +416,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
         NSInteger action;
         if (!game.available()) {
             action = [self setup:game folder:folder duringGame:running];
-        } else if (game.both() && !running) {
+        } else if (!running) {
             action = [self campaign:game];
         } else {
             if (game.base.failed() || game.revolt.failed()) {
@@ -409,8 +424,8 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
                 warning.messageText = game.base.failed() ? @"Syndicate" : @"American Revolt";
                 warning.informativeText = [self problem:game.base.failed() ? game.base.check : game.revolt.check];
                 [warning addButtonWithTitle:game.base.ready() ? @"Syndicate" : @"American Revolt"];
-                [warning addButtonWithTitle:korean ? @"폴더 변경…" : @"Change Folder…"];
-                [warning addButtonWithTitle:korean ? @"취소" : @"Cancel"];
+                [warning addButtonWithTitle:labelText("CHANGE")];
+                [warning addButtonWithTitle:labelText("CANCEL")];
                 NSInteger answer = [warning runModal];
                 if (answer == NSAlertThirdButtonReturn) return NO;
                 action = answer == NSAlertSecondButtonReturn ? Browse : (game.base.ready() ? Base : Revolt);
@@ -418,9 +433,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
         }
         if (action == LanguageChanged) continue;
         if (action == Help) {
-            [self message:korean ? @"게임 데이터 설치" : @"Installing game data"
-                   detail:korean ? @"보유한 게임을 먼저 설치하거나 압축을 푸세요. 본편은 DATA 폴더, Plus는 SYNDICAT과 DATADISK가 있는 상위 폴더를 선택하세요. 세이브 파일은 별도로 보관됩니다."
-                                 : @"Install or extract your game first. Choose DATA for Syndicate, or the folder containing SYNDICAT and DATADISK for Plus. Your saves are stored separately."];
+            [self message:labelText("HELP") detail:labelText("INSTRUCTIONS")];
             continue;
         }
         if (action == Browse) {
@@ -428,19 +441,20 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
             chooser.canChooseFiles = NO;
             chooser.canChooseDirectories = YES;
             chooser.allowsMultipleSelection = NO;
-            chooser.prompt = korean ? @"폴더 선택" : @"Select Folder";
+            chooser.prompt = labelText("BROWSE");
             if ([chooser runModal] != NSModalResponseOK) continue;
             folder = chooser.URL.path;
         } else if (action == Dropped) folder = panel.dropped;
         else if (action == Base || action == Revolt) {
             const bool expansion = action == Revolt;
+            if (!(expansion ? game.revolt : game.base).ready()) continue;
             const std::string &path = expansion ? game.revolt.directory : game.base.directory;
             if (![NSFileManager.defaultManager isReadableFileAtPath:text(path)]) {
                 game = [self scan:folder];
                 continue;
             }
             if (!saveInstallation(ini, game, expansion, running ? -1 : self.language)) {
-                [self message:korean ? @"설정을 저장할 수 없습니다" : @"Could not save settings" detail:text(ini)];
+                [self message:labelText("SAVE_ERROR") detail:text(ini)];
                 return NO;
             }
             if (!running) File::setDataPath(path);
@@ -451,16 +465,13 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
 }
 
 - (void)damaged {
-    [self message:korean ? @"앱 데이터가 손상되었습니다" : @"App resources unavailable"
-           detail:korean ? @"OpenSynd를 다시 설치하거나 freesynd_data_dir 설정을 확인하세요."
-                         : @"Reinstall OpenSynd or check the freesynd_data_dir setting."];
+    [self message:labelText("RESOURCES") detail:labelText("REINSTALL")];
 }
 
 - (void)changeFolder:(id)sender {
     BOOL saved = [self choose:YES duringGame:YES];
     [panel orderOut:nil];
-    if (saved) [self message:korean ? @"게임 폴더가 변경되었습니다." : @"Game folder updated."
-                       detail:korean ? @"다음 실행부터 적용됩니다." : @"The change takes effect on next launch."];
+    if (saved) [self message:labelText("UPDATED") detail:labelText("RESTART")];
 }
 
 - (void)verify:(id)sender {
@@ -469,7 +480,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
         ConfigFile conf(ini);
         game = [self scan:text(conf.read("game_root", conf.read("data_dir", std::string())))];
     } catch (...) {
-        [self message:korean ? @"게임 설정을 읽을 수 없습니다." : @"Cannot read game settings." detail:text(ini)];
+        [self message:labelText("READ_ERROR") detail:text(ini)];
         return;
     }
     NSMutableArray *lines = [NSMutableArray array];
@@ -481,7 +492,7 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
             [lines addObject:[NSString stringWithFormat:@"%@: %@", campaign == &game.base ? @"Syndicate" :
                               @"American Revolt", [self problem:campaign->check]]];
     }
-    [self message:korean ? @"게임 데이터 검사" : @"Game data check"
+    [self message:labelText("VERIFY")
            detail:lines.count ? [lines componentsJoinedByString:@"\n"] : [self problem:game.base.check]];
 }
 
@@ -501,19 +512,18 @@ enum Action : NSInteger { Cancel = 10, Browse, Retry, Help, Base, Revolt, Droppe
         NSMenu *bar = [[NSMenu alloc] initWithTitle:@"OpenSynd"];
         menu = [[NSMenu alloc] initWithTitle:@"OpenSynd"];
         [bar addItemWithTitle:@"OpenSynd" action:nil keyEquivalent:@""].submenu = menu;
-        [menu addItemWithTitle:korean ? @"OpenSynd에 관하여" : @"About OpenSynd"
+        [menu addItemWithTitle:labelText("ABOUT")
                         action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
         [menu addItem:NSMenuItem.separatorItem];
-        [menu addItemWithTitle:korean ? @"OpenSynd 가리기" : @"Hide OpenSynd"
+        [menu addItemWithTitle:labelText("HIDE")
                         action:@selector(hide:) keyEquivalent:@"h"];
-        [menu addItemWithTitle:korean ? @"OpenSynd 종료" : @"Quit OpenSynd"
+        [menu addItemWithTitle:labelText("QUIT_APP")
                         action:@selector(terminate:) keyEquivalent:@"q"];
         NSApp.mainMenu = bar;
     }
     NSInteger index = MIN(1, menu.numberOfItems);
     [menu insertItem:NSMenuItem.separatorItem atIndex:index++];
-    NSArray *names = korean ? @[@"게임 데이터 폴더 변경…", @"게임 데이터 다시 검사…", @"저장 게임 폴더 열기"]
-                            : @[@"Change Game Folder…", @"Verify Game Data…", @"Open Save Folder"];
+    NSArray *names = @[labelText("CHANGE_GAME"), labelText("VERIFY"), labelText("SAVES")];
     SEL actions[] = {@selector(changeFolder:), @selector(verify:), @selector(openSaves:)};
     for (int i = 0; i < 3; ++i)
         [menu insertItemWithTitle:names[i] action:actions[i] keyEquivalent:@"" atIndex:index++].target = self;
