@@ -2,12 +2,14 @@
 
 OpenSynd is a C++17/SDL2 fork of FreeSynd for Bullfrog's 1993 Syndicate.
 Keep the original art, balance, and controls playable while offering optional
-modern RTS controls. Read `README` for player-facing behavior and `INSTALL`
+modern RTS controls. Read `README.md` for player-facing behavior and `INSTALL`
 for dependencies, data layouts, configuration, and campaign limitations.
 
 ## Working with the maintainer
 
 - Communicate in Korean unless asked otherwise. Keep this guide in English.
+- Write the README and public release notes in English. Use OpenSynd as the
+  project name and credit FreeSynd as the upstream engine.
 - Check `git status --short` before editing. This checkout may contain substantial
   unfinished work, including untracked source files. Preserve it. Review new files
   separately because `git diff` omits untracked files.

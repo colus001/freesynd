@@ -13,7 +13,7 @@ mkdir -p release "$pkg/DEBIAN" "$pkg/usr/share/doc/opensynd"
 DESTDIR="$pkg" cmake --install build/linux --strip
 install -Dm644 "$src/icon/OpenSynd.png" "$pkg/usr/share/icons/hicolor/1024x1024/apps/opensynd.png"
 install -Dm644 "$src/projects/opensynd.desktop" "$pkg/usr/share/applications/opensynd.desktop"
-cp "$src"/{README,COPYING,AUTHORS,INSTALL} "$pkg/usr/share/doc/opensynd/"
+cp "$src"/{README.md,COPYING,AUTHORS,INSTALL} "$pkg/usr/share/doc/opensynd/"
 mkdir -p build/linux/debian
 touch build/linux/debian/control
 deps=$(cd build/linux && dpkg-shlibdeps -O "$pkg/usr/bin/opensynd" | sed 's/^shlibs:Depends=//')

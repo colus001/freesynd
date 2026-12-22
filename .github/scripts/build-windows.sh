@@ -29,7 +29,7 @@ mkdir -p "$pkg/licenses"
 cp build/windows/src/opensynd.exe "$prefix"/bin/*.dll "$pkg/"
 # SDL2-compat loads SDL3 dynamically on recent MSYS2 installations.
 if [[ -f "$MINGW_PREFIX/bin/SDL3.dll" ]]; then cp "$MINGW_PREFIX/bin/SDL3.dll" "$pkg/"; fi
-cp -R data README INSTALL COPYING AUTHORS "$pkg/"
+cp -R data README.md INSTALL COPYING AUTHORS "$pkg/"
 for project in SDL_image SDL_mixer; do
   cp "build/$project/LICENSE.txt" "$pkg/licenses/$project.txt"
 done
