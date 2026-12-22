@@ -41,6 +41,7 @@ OPT_EFFECTS=게임 효과음
 OPT_UI=메뉴 효과음
 OPT_SPEED=메뉴 전환
 OPT_INTRO=인트로 재생
+OPT_LANGUAGE=언어
 OPT_ROOF=건물 투명화
 OPT_ON=켜기
 OPT_OFF=끄기

@@ -1,10 +1,21 @@
 #include "installation.h"
+#include "appcontext.h"
 #include "utils/configfile.h"
 #include <cctype>
 #include <filesystem>
 
 namespace opensynd {
 namespace fs = std::filesystem;
+
+int languageForLocale(const std::string &locale) {
+    auto code = locale.substr(0, locale.find_first_of("-_.@"));
+    for (char &c : code) c = std::tolower(static_cast<unsigned char>(c));
+    if (code == "fr") return AppContext::FRENCH;
+    if (code == "it") return AppContext::ITALIAN;
+    if (code == "de") return AppContext::GERMAN;
+    if (code == "ko") return AppContext::KOREAN;
+    return AppContext::ENGLISH;
+}
 
 static std::string basenameUpper(const fs::path &path) {
     std::string name = path.filename().u8string();
@@ -79,7 +90,7 @@ Installation inspectInstallation(const std::string &folder) {
     return game;
 }
 
-bool saveInstallation(const std::string &ini, const Installation &game, bool revolt) {
+bool saveInstallation(const std::string &ini, const Installation &game, bool revolt, int language) {
     const auto &campaign = revolt ? game.revolt : game.base;
     if (!campaign.ready()) return false;
     try {
@@ -88,7 +99,9 @@ bool saveInstallation(const std::string &ini, const Installation &game, bool rev
         if (conf.read("game_root", std::string()) == game.root &&
             conf.read("data_dir", std::string()) == campaign.directory &&
             conf.read("last_campaign", std::string()) == choice &&
+            (language < 0 || conf.read("language", -1) == language) &&
             !conf.read("test_data", true)) return true;
+        if (language >= 0) conf.add("language", language);
         conf.add("game_root", game.root);
         conf.add("data_dir", campaign.directory);
         conf.add("last_campaign", choice);

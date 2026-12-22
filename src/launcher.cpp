@@ -10,6 +10,37 @@
 
 namespace opensynd {
 
+int systemLanguage() {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    SDL_Locale *locales = SDL_GetPreferredLocales();
+    const int language = languageForLocale(locales && locales[0].language ? locales[0].language : "");
+    SDL_free(locales);
+    return language;
+#elif defined(_WIN32)
+    wchar_t locale[LOCALE_NAME_MAX_LENGTH] = {};
+    GetUserDefaultLocaleName(locale, LOCALE_NAME_MAX_LENGTH);
+    return languageForLocale(std::string(locale, locale + wcslen(locale)));
+#else
+    for (const char *key : {"LC_ALL", "LC_MESSAGES", "LANG"})
+        if (const char *value = SDL_getenv(key); value && *value) return languageForLocale(value);
+    return languageForLocale("");
+#endif
+}
+
+static bool chooseLanguage(int &language) {
+    SDL_MessageBoxButtonData choices[] = {
+        {0, 0, "English"}, {0, 1, "Français"}, {0, 2, "Italiano"},
+        {0, 3, "Deutsch"}, {0, 4, "한국어"}, {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, -1, "Cancel"}
+    };
+    choices[language].flags = SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT;
+    const SDL_MessageBoxData dialog = {SDL_MESSAGEBOX_INFORMATION, nullptr,
+        "OpenSynd", "Game language", 6, choices, nullptr};
+    int choice = -1;
+    if (SDL_ShowMessageBox(&dialog, &choice) != 0) return false;
+    if (choice >= 0) language = choice;
+    return true;
+}
+
 static std::string chooseFolder() {
 #ifdef _WIN32
     HRESULT init = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -47,7 +78,7 @@ static std::string chooseFolder() {
 #endif
 }
 
-bool startLauncher(const std::string &ini) {
+bool startLauncher(const std::string &ini, int &language) {
     SDL_SetMainReady();
     ConfigFile conf(ini);
     std::string folder = conf.read("game_root", conf.read("data_dir", std::string()));
@@ -58,22 +89,33 @@ bool startLauncher(const std::string &ini) {
         }
     }
     const bool prefer = conf.read("last_campaign", std::string(File::isRevolt() ? "revolt" : "base")) == "revolt";
+    bool setup = !conf.keyExists("language");
     for (;;) {
-        if (folder.empty()) folder = chooseFolder();
+        if (folder.empty()) {
+            setup = true;
+            folder = chooseFolder();
+        }
         if (folder.empty()) return false;
         auto game = inspectInstallation(folder);
         bool revolt = game.selectRevolt(prefer);
-        if (game.both()) {
-            const SDL_MessageBoxButtonData buttons[] = {
-                {Uint32(!prefer ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0), 1, "Syndicate"},
-                {Uint32(prefer ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0), 2, "American Revolt"},
-                {0, 3, "Change folder"},
-                {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit"}
-            };
-            const SDL_MessageBoxData dialog = {SDL_MESSAGEBOX_INFORMATION, nullptr,
-                "OpenSynd", "Syndicate Plus — Select a campaign", 4, buttons, nullptr};
+        if (game.available() && (game.both() || setup)) {
+            SDL_MessageBoxButtonData buttons[5];
+            int count = 0;
+            if (game.base.ready()) buttons[count++] = {Uint32(!revolt ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0), 1, "Syndicate"};
+            if (game.revolt.ready()) buttons[count++] = {Uint32(revolt ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0), 2, "American Revolt"};
+            buttons[count++] = {0, 4, "Language…"};
+            buttons[count++] = {0, 3, "Change folder"};
+            buttons[count++] = {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit"};
+            const char *names[] = {"English", "Français", "Italiano", "Deutsch", "한국어"};
             int choice = 0;
-            if (SDL_ShowMessageBox(&dialog, &choice) != 0 || choice <= 0) return false;
+            do {
+                std::string message = game.both() ? "Syndicate Plus — Select a campaign\n" : "";
+                message += std::string("Game language: ") + names[language];
+                const SDL_MessageBoxData dialog = {SDL_MESSAGEBOX_INFORMATION, nullptr,
+                    "OpenSynd", message.c_str(), count, buttons, nullptr};
+                if (SDL_ShowMessageBox(&dialog, &choice) != 0 || choice <= 0) return false;
+                if (choice == 4 && !chooseLanguage(language)) return false;
+            } while (choice == 4);
             if (choice == 3) { folder.clear(); continue; }
             revolt = choice == 2;
         }
@@ -86,7 +128,7 @@ bool startLauncher(const std::string &ini) {
             folder.clear();
             continue;
         }
-        if (!saveInstallation(ini, game, revolt)) {
+        if (!saveInstallation(ini, game, revolt, language)) {
             SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "OpenSynd",
                                      "Cannot save settings. Check folder permissions.", nullptr);
             return false;

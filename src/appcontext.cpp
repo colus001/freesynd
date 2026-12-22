@@ -97,6 +97,9 @@ void Controls::write(ConfigFile &conf) const {
 
 void Preferences::read(const ConfigFile &conf) {
     controls.read(conf);
+    language = conf.read("language", 0);
+    if (language < 0 || language >= AppContext::LANGUAGE_COUNT)
+        language = AppContext::ENGLISH;
     integerScale = conf.read("integer_scale", false);
     for (int i = Music; i <= Interface; ++i)
         value[i] = std::clamp(conf.read(volumeKeys[i], value[i]), 0, 100);
@@ -114,6 +117,7 @@ void Preferences::read(const ConfigFile &conf) {
 
 void Preferences::write(ConfigFile &conf) const {
     controls.write(conf);
+    conf.add("language", language);
     conf.add("integer_scale", integerScale);
     for (int i = Music; i <= Interface; ++i) conf.add(volumeKeys[i], value[i]);
     conf.add("menu_speed", value[Transition]);

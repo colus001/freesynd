@@ -54,6 +54,7 @@ struct Controls {
 
 struct Preferences {
     Controls controls;
+    int language = 0; // Saved language for the next launch.
     bool integerScale = false;
     enum Display { Windowed, Native, Borderless };
     enum Visibility { Original, Fade, Hide };
@@ -80,6 +81,7 @@ public:
         GERMAN = 3,
         KOREAN = 4
     };
+    static constexpr int LANGUAGE_COUNT = KOREAN + 1;
 
     AppContext();
     ~AppContext();

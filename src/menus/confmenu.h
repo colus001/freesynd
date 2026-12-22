@@ -63,6 +63,7 @@ protected:
         return page_ == 2 ? Controls::Widescreen : Controls::EnemyArrows;
     }
     int decrease_[Preferences::Count], increase_[Preferences::Count], values_[Preferences::Count];
+    int languageLabel_, languageLeft_, languageValue_, languageRight_;
     void refreshSettings();
 
     void redrawLogo() { addDirtyRect(28, 22, 150, 110); }

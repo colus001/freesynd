@@ -175,6 +175,8 @@ bool App::readConfiguration() {
         context_->setFullScreen(conf.read("fullscreen", false));
         context_->windowScale = conf.read("window_scale", 2);
         context_->preferences.read(conf);
+        if (!conf.keyExists("language"))
+            context_->preferences.language = opensynd::systemLanguage();
         context_->setPlayIntro(context_->preferences.value[Preferences::Intro]);
         context_->setTimeForClick(conf.read("time_for_click", 80));
         bool origDataDirFound = conf.readInto(origDataDir, "data_dir");
@@ -204,27 +206,6 @@ bool App::readConfiguration() {
         }
         addMissingSlash(origDataDir);
         File::setDataPath(origDataDir);
-
-        switch (conf.read("language", 0)) {
-            case 0:
-                context_->setLanguage(AppContext::ENGLISH);
-                break;
-            case 1:
-                context_->setLanguage(AppContext::FRENCH);
-                break;
-            case 2:
-                context_->setLanguage(AppContext::ITALIAN);
-                break;
-            case 3:
-                context_->setLanguage(AppContext::GERMAN);
-                break;
-            case 4:
-                context_->setLanguage(AppContext::KOREAN);
-                break;
-            default:
-                context_->setLanguage(AppContext::ENGLISH);
-                break;
-        }
 
         return true;
     } catch (...) {
@@ -277,11 +258,13 @@ bool App::initialize(const std::string& iniPath, bool interactive) {
 
     LOG(Log::k_FLG_INFO, "App", "initialize", ("testing original Syndicate data..."))
     // Explicit -i and the smoke tests use the exact requested campaign.
-    if (interactive ? !opensynd::startLauncher(iniPath) : !File::verifyOriginalData()) {
+    auto &language = context_->preferences.language;
+    if (interactive ? !opensynd::startLauncher(iniPath, language) : !File::verifyOriginalData()) {
         LOG(Log::k_FLG_GFX, "App", "initialize", ("failed to test original Syndicate data..."))
         return false;
     }
 
+    context_->setLanguage(static_cast<AppContext::FS_Lang>(language));
     LOG(Log::k_FLG_INFO, "App", "initialize", ("initializing system..."))
     if (!system_->initialize(context_->isFullScreen(), context_->windowScale)) {
         return false;

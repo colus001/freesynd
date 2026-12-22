@@ -2,6 +2,8 @@
 
 # OpenSynd
 
+English · [한국어](README.ko.md)
+
 Play Bullfrog’s **Syndicate (1993)** on modern Windows, macOS, and Linux systems. OpenSynd builds on [FreeSynd](https://freesynd.sourceforge.net/) and uses the original game’s art, maps, and sounds. Keep the classic controls or turn on tactical pause, squad selection, and a widescreen battlefield.
 
 **[Download OpenSynd](https://github.com/colus001/opensynd/releases) · [Installation and build guide](INSTALL) · [Controls](#controls)**
@@ -28,6 +30,10 @@ sudo apt install ./OpenSynd-*-linux-$(dpkg --print-architecture).deb
 1. **Syndicate:** Select the original `DATA` folder. **Syndicate Plus:** Select the parent folder containing both `SYNDICAT` and `DATADISK`.
 2. If both campaigns are installed, press `1` for **Syndicate** or `2` for **American Revolt**. On macOS, hold `Option` at launch to choose a different installation.
 3. Start with **Classic**, the default, or choose **F1 → Modern → Accept** on the main menu. You can also change individual settings. Selecting a preset resets combat keys and building visibility while keeping volume and integer scaling preferences.
+
+**Language:** On first launch, OpenSynd uses your primary OS language if it is English, French, Italian, German, or Korean. Otherwise it starts in English. Existing language settings take priority.
+
+Choose **Game language** in the Mac setup or campaign window, or **Language** in the Windows/Linux launcher. Your selection applies when you start the game. With one campaign already configured, the launcher normally skips straight to the game. To change languages later, use **F1 → General → Language**, select **Accept**, and restart. Some newer options appear in English in the French, Italian, and German interfaces.
 
 American Revolt single-player support is experimental. Multiplayer, expansion-exclusive equipment, and Syndicate Wars are unsupported.
 
